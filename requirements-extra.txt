@@ -1,0 +1,6 @@
+ultralytics>=8.3
+scipy>=1.10
+pandas>=2.0
+pyyaml>=6.0
+# Core project must separately provide torch, opencv-python, pycocotools,
+# Pillow, and Meta's official segment-anything package.

@@ -1,0 +1,59 @@
+# Data: keep only the small, synthetic demo; download PackWISE separately.
+/data/*
+!/data/.gitkeep
+!/data/demo/
+!/data/demo/**
+
+# Large checkpoints and trained model weights are local only.
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.engine
+*.safetensors
+
+# Generated experiments, predictions, and run outputs (repository root only).
+/results/
+/runs/
+/wandb/
+/mlruns/
+
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.log
+
+# Secrets and developer-specific settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary LaTeX products (the final PDF is tracked separately).
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+/report/latex/outputs/

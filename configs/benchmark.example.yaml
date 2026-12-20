@@ -1,0 +1,14 @@
+# Reference configuration; CLI flags control the included scripts.
+experiment: oracle_box_guided_segmentation
+dataset: PackWISE_v2
+annotations: data/packwise/path/to/annotations.json
+images: data/packwise
+methods: [sam, grabcut, box_otsu]
+sam_checkpoint: checkpoints/sam_vit_b_01ec64.pth
+model_type: vit_b
+max_side: 1024
+seed: 42
+max_objects_per_image: 0
+box_jitter: 0.0
+jitter_mode: expand
+# Never tune your classical baseline on held-out test annotations.
