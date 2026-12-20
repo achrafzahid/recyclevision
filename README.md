@@ -2,8 +2,6 @@
 
 **Industrial waste instance segmentation — from zero-shot foundation models to automatic perception.**
 
-**Authors:** Achraf ZAHID · Yahya SAHNOUN · Khalid ABOUELFARAJ · Mohamed Amine EL ARBANI  
-**Supervisor:** Pr. ABOUTABIT · ENSA Khouribga · Sultan Moulay Slimane University
 
 RecycleVision is a reproducible computer-vision research project using the **PackWISE v2** recycling-conveyor dataset. It evaluates conventional OpenCV segmentation, zero-shot **Segment Anything Model (SAM ViT-B)**, decoder-only SAM fine-tuning, YOLO11n-seg trained for waste-object discovery, and a hybrid YOLO→SAM segmentation pipeline.
 
