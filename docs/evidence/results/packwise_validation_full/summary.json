@@ -1,0 +1,35 @@
+{
+  "configuration": {
+    "data_root": "data/packwise",
+    "split": "val",
+    "checkpoint": "checkpoints/sam_vit_b_01ec64.pth",
+    "device": "cuda",
+    "max_images": 0,
+    "max_objects": 3,
+    "min_area": 64.0,
+    "max_side": 1024,
+    "seed": 42,
+    "previews": 8,
+    "skip_sam": false,
+    "output": "results/packwise_validation_full"
+  },
+  "processed_images": 84,
+  "skipped": 0,
+  "important_note": "Oracle/ground-truth boxes guide SAM and GrabCut. Not autonomous detection. SAM image encoding is timed separately.",
+  "summary": {
+    "GrabCut": {
+      "count": 241,
+      "mean_iou": 0.74657,
+      "median_iou": 0.85981,
+      "mean_dice": 0.81413,
+      "median_segmentation_ms": 998.7
+    },
+    "SAM": {
+      "count": 241,
+      "mean_iou": 0.9091,
+      "median_iou": 0.96098,
+      "mean_dice": 0.94337,
+      "median_segmentation_ms": 4.5
+    }
+  }
+}

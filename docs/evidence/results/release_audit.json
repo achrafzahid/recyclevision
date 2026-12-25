@@ -1,0 +1,96 @@
+{
+  "required_pass": true,
+  "checks": {
+    "required": [
+      {
+        "name": "PackWISE train/val/test annotations",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "zero-shot SAM checkpoint",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "zero-shot code",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "guided validation and test",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "robustness study",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "fine-tuning evidence",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "trained YOLO",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "automatic validation",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "interactive app",
+        "pass": true,
+        "missing": []
+      },
+      {
+        "name": "README and packaging",
+        "pass": true,
+        "missing": []
+      }
+    ],
+    "optional": [
+      {
+        "name": "automatic test evaluation",
+        "pass": false,
+        "missing": [
+          "results/automatic_test_yolo_coco/summary.json",
+          "results/automatic_test_trained_and_hybrid/summary.json"
+        ]
+      },
+      {
+        "name": "result analysis dashboard",
+        "pass": false,
+        "missing": [
+          "app/recyclevision_results_dashboard.py"
+        ]
+      },
+      {
+        "name": "training dashboard",
+        "pass": true,
+        "missing": []
+      }
+    ]
+  },
+  "models": [
+    {
+      "path": "checkpoints/sam_vit_b_01ec64.pth",
+      "bytes": 375042383,
+      "sha256": "ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912"
+    },
+    {
+      "path": "results/sam_finetune/best_decoder.pth",
+      "bytes": 16273349,
+      "sha256": "6cf4b51be79dfeb26e9a6668c74fb755cc74ae62cbb8447e49a4a3bb5dd405b1"
+    },
+    {
+      "path": "runs/segment/results/yolo_training/packwise_nano/weights/best.pt",
+      "bytes": 6040164,
+      "sha256": "be67e243eaa625b81a755250de1e908fe23db341b5aea583de9354e82dc6809f"
+    }
+  ]
+}

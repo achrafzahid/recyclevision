@@ -1,0 +1,31 @@
+{
+  "config": {
+    "data_root": "data/packwise",
+    "split": "val",
+    "yolo_weights": "yolo11n-seg.pt",
+    "sam_checkpoint": null,
+    "sam_decoder": null,
+    "device": "0",
+    "sam_device": "cuda",
+    "imgsz": 640,
+    "max_side": 1024,
+    "max_images": 0,
+    "conf": 0.25,
+    "iou_threshold": 0.5,
+    "output": "results/yolo_pretrained_val"
+  },
+  "summary": {
+    "YOLO_trained": {
+      "images": 88,
+      "tp": 56,
+      "fp": 10,
+      "fn": 934,
+      "precision_at_mask_iou_threshold": 0.8484848484848485,
+      "recall_at_mask_iou_threshold": 0.05656565656565657,
+      "f1_at_mask_iou_threshold": 0.10606060606060606,
+      "mean_gt_best_iou_including_misses": 0.09882495712511064,
+      "median_inference_ms_per_image": 8.1105
+    }
+  },
+  "note": "Class-agnostic auto-instance comparison. YOLO supplies identical boxes to both native YOLO segmentation and SAM hybrid. IoU-matched F1 is not AP/mAP. Time includes image encoding for SAM hybrid. Not directly comparable to oracle-box metrics."
+}

@@ -1,0 +1,13 @@
+{
+  "split": "val",
+  "objects": 241,
+  "images": 84,
+  "method": "SAM_finetuned",
+  "mean_iou": 0.8842908838174274,
+  "mean_dice": 0.9327026265560167,
+  "median_image_encode_ms": 404.3741159985075,
+  "median_mask_decode_ms": 4.586,
+  "skipped_images": [],
+  "reference_csv": "results/packwise_validation_full/results.csv",
+  "note": "Reference box prompts; not automatic detection. Train set not evaluated here."
+}

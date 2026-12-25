@@ -1,0 +1,6 @@
+{
+  "best_validation_mean_iou": 0.8842908838174274,
+  "best_decoder": "results/sam_finetune/best_decoder.pth",
+  "n_epochs": 3,
+  "note": "SAM decoder-only fine-tune. Image and prompt encoders frozen. Model selection uses val only. Test never used for training."
+}

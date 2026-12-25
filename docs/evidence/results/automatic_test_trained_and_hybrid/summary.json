@@ -1,0 +1,42 @@
+{
+  "config": {
+    "data_root": "data/packwise",
+    "split": "test",
+    "yolo_weights": "runs/segment/results/yolo_training/packwise_nano/weights/best.pt",
+    "sam_checkpoint": "checkpoints/sam_vit_b_01ec64.pth",
+    "sam_decoder": null,
+    "device": "0",
+    "sam_device": "cuda",
+    "imgsz": 640,
+    "max_side": 1024,
+    "max_images": 0,
+    "conf": 0.25,
+    "iou_threshold": 0.5,
+    "output": "results/automatic_test_trained_and_hybrid"
+  },
+  "summary": {
+    "YOLO_boxes_SAM_original": {
+      "images": 88,
+      "tp": 811,
+      "fp": 191,
+      "fn": 243,
+      "precision_at_mask_iou_threshold": 0.8093812375249501,
+      "recall_at_mask_iou_threshold": 0.7694497153700189,
+      "f1_at_mask_iou_threshold": 0.7889105058365758,
+      "mean_gt_best_iou_including_misses": 0.7775384244464693,
+      "median_inference_ms_per_image": 508.265
+    },
+    "YOLO_trained": {
+      "images": 88,
+      "tp": 804,
+      "fp": 198,
+      "fn": 250,
+      "precision_at_mask_iou_threshold": 0.8023952095808383,
+      "recall_at_mask_iou_threshold": 0.7628083491461101,
+      "f1_at_mask_iou_threshold": 0.7821011673151751,
+      "mean_gt_best_iou_including_misses": 0.7653179782487097,
+      "median_inference_ms_per_image": 9.402000000000001
+    }
+  },
+  "note": "Class-agnostic auto-instance comparison. YOLO supplies identical boxes to both native YOLO segmentation and SAM hybrid. IoU-matched F1 is not AP/mAP. Time includes image encoding for SAM hybrid. Not directly comparable to oracle-box metrics."
+}

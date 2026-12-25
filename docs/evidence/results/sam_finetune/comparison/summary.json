@@ -1,0 +1,11 @@
+{
+  "paired_objects": 241,
+  "original_mean_iou": 0.9090977219917014,
+  "fine_tuned_mean_iou": 0.8842908838174274,
+  "grabcut_mean_iou": 0.7465713609958506,
+  "mean_iou_gain_vs_original_sam": -0.02480683817427386,
+  "finetuned_wins": 39,
+  "original_wins": 202,
+  "ties": 0,
+  "warning": "Only reference-box-guided segmentation. Evaluate additional unseen domains to check fine-tune generalization."
+}
