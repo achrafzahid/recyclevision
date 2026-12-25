@@ -1,0 +1,80 @@
+{
+  "provenance": "Metrics reported by the project authors and extracted from their experiment logs and uploaded files; no new model inference.",
+  "guided": {
+    "validation": {
+      "images": 84,
+      "objects": 241,
+      "sam_mean_iou": 0.9091,
+      "grabcut_mean_iou": 0.74657
+    },
+    "test": {
+      "images": 84,
+      "objects": 247,
+      "sam_mean_iou": 0.90564,
+      "grabcut_mean_iou": 0.74575
+    }
+  },
+  "automatic_validation": {
+    "images": 88,
+    "gt_instances": 990,
+    "yolo_coco": {
+      "tp": 56,
+      "fp": 10,
+      "fn": 934,
+      "f1": 0.106060606,
+      "median_ms": 8.1105
+    },
+    "yolo_packwise": {
+      "tp": 748,
+      "fp": 197,
+      "fn": 242,
+      "f1": 0.773126615,
+      "median_ms": 9.028
+    },
+    "yolo_to_sam": {
+      "tp": 753,
+      "fp": 192,
+      "fn": 237,
+      "f1": 0.778294574,
+      "median_ms": 481.349
+    }
+  },
+  "automatic_test_posthoc": {
+    "images": 88,
+    "gt_instances": 1054,
+    "yolo_coco": {
+      "tp": 58,
+      "fp": 5,
+      "fn": 996,
+      "f1": 0.103849597,
+      "median_ms": 8.709
+    },
+    "yolo_packwise": {
+      "tp": 804,
+      "fp": 198,
+      "fn": 250,
+      "f1": 0.782101167,
+      "median_ms": 9.402
+    },
+    "yolo_to_sam": {
+      "tp": 811,
+      "fp": 191,
+      "fn": 243,
+      "f1": 0.788910506,
+      "median_ms": 508.265
+    }
+  },
+  "sam_decoder_finetune": {
+    "original_iou": 0.909097722,
+    "finetuned_iou": 0.884290884,
+    "original_wins": 202,
+    "finetuned_wins": 39
+  },
+  "caveats": [
+    "Oracle-box SAM vs GrabCut is not automatic discovery.",
+    "Automatic test evaluation is post-hoc after prior test domain inspection.",
+    "SAM mask decoding time is not end-to-end latency.",
+    "The trained YOLO model uses a single class waste.",
+    "No independent external site/domain benchmark was provided."
+  ]
+}

@@ -1,0 +1,118 @@
+\chapter{Segmentation automatique et chaîne hybride YOLO--SAM}
+
+\label{ch:automatique}
+
+
+Les expériences précédentes utilisent un objet déjà localisé. Pour rapprocher RecycleVision d'un système de perception autonome, nous étudions ici un segmentateur d'instances YOLO11n-seg entraîné sur PackWISE, puis une chaîne dans laquelle ses boîtes servent de prompts à SAM. Nous comparons modèles de départ, modèle spécialisé et chaîne hybride, tout en rapportant séparément les métriques d'instances et la latence réellement mesurée.
+
+
+\section{Spécialisation d’un segmentateur d’instances}
+\subsection{Passage du masque guidé au détecteur spécialisé}
+Les expériences précédentes supposent qu'un module externe ou un humain connaît la position de l'objet. Pour se rapprocher d'un système de tri automatisé, nous avons entraîné YOLO11n-seg afin qu'il génère directement des boîtes et des masques. Ce changement de tâche est majeur : les objets manqués deviennent visibles dans la métrique de rappel, les fausses détections pénalisent la précision et la valeur de confiance joue un rôle dans le choix des prédictions. La classe de sortie est volontairement unique, \texttt{waste}, afin de se concentrer sur la localisation et la délimitation d'instances.
+
+Le modèle de base \texttt{yolo11n-seg.pt} est fourni avec des poids préentraînés sur COCO. Son adaptation à PackWISE vise un domaine visuel fortement spécialisé : fond industriel sombre, emballages légers et géométrie de caméra presque zénithale. Les catégories COCO n'incluent pas nécessairement la diversité de petits déchets industriels telle que définie par notre cible unique. Il est donc plausible qu'un modèle non adapté manque beaucoup de régions, même lorsque ses rares prédictions sont précises.
+
+\subsection{Données de formation et réglages}
+La conversion a produit les fichiers de segmentation YOLO pour les 410 images d'entraînement avec 4669 instances, pour les 88 images de validation avec 990 instances et pour les 88 images de test avec 1054 instances. Les journaux indiquent un entraînement de \textbf{40 époques}, \texttt{imgsz=640}, \texttt{batch=4}, graines reproductibles et optimiseur choisi automatiquement par Ultralytics. La carte graphique utilisée est une \textbf{NVIDIA GeForce RTX 4060 Laptop GPU}, avec environ 7810 MiB de mémoire reconnue dans les journaux.
+
+La variante \emph{nano} compte environ 2,85 millions de paramètres après fusion pour l'inférence. Elle privilégie un modèle compact et exploitable localement. Une configuration plus volumineuse aurait pu améliorer certaines frontières, mais au prix d'une autre enveloppe de mémoire et d'un besoin de réglage accru. La comparaison actuelle ne prétend donc pas couvrir toute la frontière de Pareto des architectures YOLO disponibles.
+
+\subsection{Trajectoire de l'entraînement}
+Les journaux montrent une réduction générale des pertes d'entraînement et une amélioration du score de segmentation sur validation à mesure que les époques avancent. La meilleure validation retenue par l'outil conduit à une mAP masque à IoU 0,5--0,95 d'environ \textbf{0,610}, et une mAP masque à IoU 0,5 d'environ \textbf{0,815}. Les mesures de détection par boîtes atteignent une mAP50--95 voisine de \textbf{0,666}. Ces métriques fournies par Ultralytics sont distinctes du F1 à seuil fixe calculé dans notre propre système d'appariement.
+
+\RVfig[0.93]{yolo_40_epochs_measured.png}{Historique réellement relevé pendant les 40 époques YOLO11n-seg : perte d'entraînement de segmentation et mAP masque sur validation. Les mesures sont reprises du fichier \texttt{results.csv} généré par Ultralytics. Le meilleur checkpoint est sélectionné selon le protocole de validation, et non selon le seul dernier point de la courbe.}{fig:yolotraining}
+
+La série complète confirme une progression de la métrique sur validation, parallèlement à la diminution de perte d'entraînement. La valeur initiale de mAP50--95 masque au premier passage est environ 0,372 et la dernière valeur proche de 0,607 ; le maximum retenu par l'évaluateur final est voisin de 0,610. Cette évolution justifie l'analyse d'un modèle spécialisé, mais ne prouve pas sa robustesse à des convoyeurs provenant de sites indépendants.
+
+\begin{table}[htbp]\centering\caption{Indicateurs du modèle YOLO11n-seg final sur validation}\begin{tabular}{lr}\toprule Mesure & Valeur\\\midrule
+Images de validation & 88\\
+Instances annotées & 990\\
+Box mAP50--95 (Ultralytics) & 0,666\\
+Mask mAP50 (Ultralytics) & 0,815\\
+Mask mAP50--95 (Ultralytics) & 0,610\\
+Paramètres du modèle fusionné & $\approx 2,85$ millions\\
+Inférence Ultralytics rapportée & 5,5 ms/image\\
+\bottomrule\end{tabular}\label{tab:yolotrain}\end{table}
+
+Le journal de fin de formation indique environ 0,135 heure pour l'ensemble des 40 époques dans cette configuration. Ce temps est une observation sur la machine utilisée et sur l'implémentation courante, pas une garantie de formation future à configuration arbitraire. Le temps de 5,5 ms cité par Ultralytics pour le module d'inférence n'inclut pas nécessairement exactement les mêmes étapes que la mesure médiane de 9,03 ms de l'évaluateur automatique de RecycleVision.
+
+\subsection{Visualisation des annotations et des prédictions}
+La confrontation visuelle de \texttt{val\_batch0\_labels} et \texttt{val\_batch0\_pred} permet de distinguer ce qui relève de l'annotation et ce qui relève de la sortie du modèle. Une boîte visible dans une planche de labels est une référence, alors qu'une boîte de la planche de prédictions exprime une détection. Les inscriptions \texttt{waste 0.9} ou \texttt{waste 1.0} désignent des scores affichés après inférence, pas une certitude physique ni une preuve de matériau identifié.
+
+\begin{figure}[htbp]\centering
+\begin{subfigure}{.48\linewidth}\centering\includegraphics[width=\linewidth]{figures/val_batch0_labels.jpg}\caption{Vérité terrain}\end{subfigure}\hfill
+\begin{subfigure}{.48\linewidth}\centering\includegraphics[width=\linewidth]{figures/val_batch0_pred.jpg}\caption{Prédictions YOLO}\end{subfigure}
+\caption{Extrait des planches de validation fournies (batch 0). Les panneaux montrent les mêmes scènes avec leurs annotations et prédictions respectives.}\label{fig:valbatch0}
+\end{figure}
+
+Dans les scènes peu chargées, une grande part des objets est correctement localisée. Dans les zones de déchets enchevêtrés, des boîtes se recouvrent et plusieurs fragments sont difficiles à distinguer. Les panneaux comportent également des images de convoyeur presque vides. La capacité à retourner peu ou pas de masques dans ces situations est utile ; il ne faut pas les supprimer arbitrairement de l'évaluation au seul motif qu'elles paraissent moins informatives.
+
+\subsection{Qu'apprend-on des erreurs ?}
+Une absence de prédiction peut provenir d'une confiance insuffisante, d'une localisation manquée ou d'un objet dont la surface est trop réduite à 640 pixels. Un masque trop grand peut provenir de la fusion de plusieurs objets, d'une frontière peu visible ou d'une mauvaise annotation convertie. Une prédiction redondante peut compter comme faux positif dans le protocole d'appariement, même si elle désigne visuellement la bonne zone. Les images suggèrent l'existence de ces configurations, mais la mesure exacte de chacune réclamerait un audit par identifiants de masque.
+
+Le convertisseur de labels, qui simplifie potentiellement les instances à leur contour externe principal, constitue un autre point d'attention. Avant de relancer des campagnes d'entraînement de plus grande ampleur, il serait pertinent de vérifier l'équivalence pixel à pixel entre masque COCO et masque reconstruit à partir du polygone YOLO. Toute différence systématique pourrait déplacer le plafond de performance mesurable du modèle spécialisé.
+
+\subsection{Résultat de l'adaptation à la classe \texttt{waste}}
+L'évaluateur automatique permet une comparaison directe avec le checkpoint COCO non adapté, en employant le même protocole à seuil fixe. Sur validation, YOLO COCO préentraîné atteint seulement \textbf{56 vrais positifs} pour 990 objets annotés, contre \textbf{748} après entraînement sur PackWISE. Le F1 passe de 0,1061 à 0,7731, tandis que le temps médian par image reste voisin de 8--9 ms. La spécialisation améliore donc surtout la capacité à \emph{proposer les objets du domaine}, plutôt qu'à raffiner des boîtes oracle déjà disponibles.
+
+Le nombre de faux positifs augmente de 10 à 197, parce que le modèle spécialisé propose bien plus de régions. Cette augmentation absolue ne constitue pas un paradoxe : un détecteur retournant très peu d'objets peut présenter une haute précision et un rappel dérisoire. Le critère d'utilité d'un système industriel doit intégrer le coût relatif des oublis et des fausses prises, et pas seulement une mesure isolée de précision.
+
+
+\section{Évaluation automatique et compromis qualité--latence}
+\subsection{Architecture de l'expérience automatique}
+La deuxième famille de benchmarks ne repose sur aucune boîte de vérité terrain fournie au modèle. L'entrée est une photographie, et la sortie un ensemble de segments supposés correspondre aux déchets visibles. Nous comparons trois configurations : \textbf{YOLO COCO préentraîné} sans spécialisation PackWISE ; \textbf{YOLO adapté PackWISE} ; et \textbf{YOLO adapté $\rightarrow$ SAM original}, qui remplace les masques natifs de YOLO par des masques conditionnés sur les mêmes boîtes prédictives.
+
+Le test impose un seuil de confiance de 0,25 et un seuil de correspondance de masque de 0,5. Les trois modèles sont évalués en classe agnostique, sur les 88 images de chaque split. Le rapport distingue les prédictions dédupliquées de la vérité terrain et l'IoU de couverture par référence. L'usage d'un modèle YOLO préentraîné sur un vocabulaire COCO complet, face à une cible \texttt{waste}, correspond à un scénario de transfert sans adaptation et ne doit pas être interprété comme une performance nativement comparable sur les mêmes classes de sortie.
+
+\subsection{Résultats automatiques sur validation}
+Sur 990 objets annotés, le modèle YOLO non adapté ne récupère que 56 instances au seuil choisi. Ses 10 faux positifs conduisent à une précision de 0,8485, mais son rappel est de 0,0566. Le F1 associé vaut 0,1061. Après spécialisation sur PackWISE, YOLO produit 748 vrais positifs, 197 faux positifs et 242 faux négatifs, soit un F1 de 0,7731. Le modèle hybride utilisant les mêmes boîtes prédites atteint 753 vrais positifs, 192 faux positifs et 237 faux négatifs, soit un F1 de 0,7783.
+
+\begin{table}[htbp]\centering\caption{Évaluation automatique sur validation PackWISE : 88 images, 990 objets}\small\begin{tabular}{lrrrrr}\toprule Modèle & TP & FP & FN & F1$_{0.5}$ & Temps médian (ms)\\\midrule
+YOLO COCO & 56 & 10 & 934 & 0,1061 & 8,11\\
+YOLO PackWISE & 748 & 197 & 242 & 0,7731 & 9,03\\
+YOLO $\rightarrow$ SAM & 753 & 192 & 237 & 0,7783 & 481,35\\
+\bottomrule\end{tabular}\label{tab:autoval}\end{table}
+
+Le modèle hybride gagne seulement cinq vrais positifs nets par rapport au YOLO spécialisé, tout en consommant un temps bien supérieur. La meilleure IoU de couverture par objet annoté (agrégée par image, y compris les manqués) augmente de 0,7616 à 0,7766. Ce gain de 0,0151 est réel dans le fichier fourni, mais reste modeste par rapport au coût supplémentaire. Il n'est pas correct de le reformuler en une amélioration de 1,51 points d'IoU \emph{sur les mêmes seules instances correctement appariées}, car la définition de la moyenne inclut les manqués.
+
+\subsection{Évaluation automatique sur test post-hoc}
+Les scripts de finalisation ont été exécutés sur le split \texttt{test} après la phase de développement. Ce jeu comporte 88 images et 1054 objets annotés. La valeur du test est de vérifier la stabilité de tendance avec les paramètres déjà choisis ; sa limite est que le domaine et les données de test avaient été consultés lors de l'étude guidée. Les résultats doivent donc être qualifiés de \textbf{post-hoc} dans tout tableau ou résumé.
+
+\begin{table}[htbp]\centering\caption{Évaluation automatique test post-hoc : 88 images, 1054 objets}\small\begin{tabular}{lrrrrr}\toprule Modèle & TP & FP & FN & F1$_{0.5}$ & Temps médian (ms)\\\midrule
+YOLO COCO & 58 & 5 & 996 & 0,1038 & 8,71\\
+YOLO PackWISE & 804 & 198 & 250 & 0,7821 & 9,40\\
+YOLO $\rightarrow$ SAM & 811 & 191 & 243 & 0,7889 & 508,27\\
+\bottomrule\end{tabular}\label{tab:autotest}\end{table}
+
+La hiérarchie observée en validation persiste : l'adaptation YOLO apporte l'essentiel du gain de F1, puis l'ajout de SAM produit une amélioration de quelques dixièmes de points de pourcentage. Le modèle YOLO spécialisé augmente de 0,7731 à 0,7821 entre validation et test, sans preuve d'une meilleure généralisation externe. Le meilleur score hybride de test est 0,7889. La différence hybride--YOLO spécialisé y est de 0,0068, soit environ \textbf{0,68 point de pourcentage de F1}.
+
+\RVfig[0.87]{automatic_val_test_new.png}{Comparaison des F1 automatiques sur validation et sur test post-hoc à seuil d'IoU masque 0,5. Ne pas confondre ce F1 avec la mAP Ultralytics.}{fig:autoresults}
+
+\subsection{Comparaison de coût computationnel}
+L'ajout de SAM nécessite un encodage de l'image puis le décodage des masques guidés par les boîtes YOLO. Le temps médian d'inférence automatique sur validation passe de 9,03 ms par image pour YOLO spécialisé à 481,35 ms pour l'hybride. Sur test post-hoc, les valeurs sont 9,40 ms et 508,27 ms. Le rapport se situe autour de cinquante-trois à cinquante-quatre fois selon le split.
+
+\RVfig[0.86]{automatic_runtime_new.png}{Temps médian mesuré par image pour les trois configurations automatiques. Échelle logarithmique ; environnement NVIDIA RTX 4060 Laptop GPU.}{fig:autoruntime}
+
+Ces chiffres ne permettent pas de conclure à un débit opérationnel garanti. Les expériences ont recours à des résolutions différentes : YOLO reçoit une image d'entrée de 640 pixels, tandis que la représentation destinée à SAM est issue d'un cadre maximal de 1024 pixels. Une étude stricte de latence devrait harmoniser les étapes de chargement, de transfert et de synchronisation CUDA. Le résultat actuel montre néanmoins une asymétrie très forte du compromis : le gain marginal de F1 de l'hybride s'accompagne d'un surcoût largement dominant.
+
+\subsection{Limites structurelles de l'hybride}
+La chaîne YOLO$\rightarrow$SAM ne peut pas produire une région pour un objet absent de la liste des boîtes de YOLO, sauf mécanisme d'exploration supplémentaire. En revanche, elle peut améliorer la frontière d'un objet déjà localisé. Le nombre de vrais positifs progresse légèrement, mais cela ne démontre pas que le module de segmentation règle les problèmes majeurs de rappel causés par le détecteur. Une illustration de cette limite est la proximité des faux négatifs des deux systèmes sur test : 250 pour YOLO natif et 243 pour l'hybride.
+
+Une autre limite est la possibilité de dégrader des masques pourtant corrects. Les résultats par image montrent des situations où le score de couverture diminue après remplacement des masques natifs par SAM. Les images correspondantes doivent être visualisées avec leurs annotations COCO pour déterminer s'il s'agit d'une mauvaise boîte, d'une ambiguïté entre instances ou d'une frontière réellement moins précise. Sans cette analyse, il serait abusif d'annoncer que SAM « corrige les erreurs de YOLO » de manière générale.
+
+\subsection{Choix d'architecture recommandé}
+Pour une démonstration où la précision guidée constitue l'objectif scientifique, SAM reste la référence principale. Pour une application automatique soumise à une contrainte de débit, YOLO spécialisé est le choix raisonnable dans les conditions mesurées. L'hybride est justifié comme expérience de qualité et comme piste de raffinage ponctuel lorsque le coût de l'erreur est élevé. Une politique de sélection ciblée, entraînée uniquement sur validation et évaluée sur un nouveau jeu indépendant, pourrait constituer une étape suivante intéressante, mais aucune politique de ce type n'a été mesurée dans les travaux présentés.
+
+\begin{keyfinding}
+\textbf{Décision d'ingénierie issue des tests :} adapter YOLO au domaine apporte un saut de rappel et de F1 ; ajouter SAM en permanence améliore faiblement la qualité moyenne, mais pénalise fortement la latence. Un bon système ne choisit pas le modèle ayant le plus grand nombre de paramètres, il choisit l'architecture alignée sur la contrainte de service.
+\end{keyfinding}
+
+
+\section{Lecture commune des trois configurations automatiques}
+Le modèle COCO non adapté, YOLO11n-seg entraîné sur PackWISE et le système YOLO$\rightarrow$SAM reçoivent des images sans boîte oracle. La comparaison automatique est donc une comparaison de systèmes \emph{complets} et non une pure évaluation de frontières conditionnées par la vérité terrain. Sur validation, la spécialisation fait passer le F1 d'instances de 0,1061 à 0,7731, un progrès de 66,7 points de pourcentage. L'ajout du raffinement SAM ne porte ce F1 qu'à 0,7783, soit environ 0,52 point supplémentaire.
+
+Le test post-hoc va dans le même sens : les trois F1 s'établissent respectivement à 0,1038, 0,7821 et 0,7889. Le coût mesuré du pipeline hybride sur ce test est de 508,265 ms par image, contre 9,402 ms pour YOLO spécialisé, soit un facteur d'environ 54,1 dans le protocole exécuté. Il s'agit de médianes de traitement observées sur cette machine et ce code, non de mesures générales d'un débit garanti. Ces valeurs soulignent qu'un faible gain de qualité peut avoir un coût disproportionné en calcul.
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+Les résultats automatiques ne conduisent pas à choisir systématiquement le système le plus lourd. Le chapitre~\ref{ch:industriel} confronte les gains numériques aux erreurs visibles et aux contraintes pratiques d'un système de perception.

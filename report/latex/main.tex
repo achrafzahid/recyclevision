@@ -1,0 +1,86 @@
+% !TeX program = pdflatex
+% RecycleVision - rapport scientifique integral (8 chapitres) - Latin Modern Roman
+\documentclass[12pt,a4paper,oneside,openany]{report}
+\usepackage[a4paper,top=27mm,bottom=28mm,left=30mm,right=27mm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english,french]{babel}
+\usepackage{microtype}
+\usepackage{csquotes}
+\usepackage{setspace}
+\setstretch{1.16}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,tabularx,longtable,array,multirow}
+\usepackage{enumitem}
+\usepackage{float,caption,subcaption}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,},group-separator={\,}}
+\usepackage[table]{xcolor}
+\definecolor{RVnavy}{HTML}{293743}
+\definecolor{RVteal}{HTML}{334B59}
+\definecolor{RVgold}{HTML}{746B56}
+\definecolor{RVgray}{HTML}{555555}
+\definecolor{RVpale}{HTML}{F5F5F5}
+\definecolor{RVline}{HTML}{C4C4C4}
+\usepackage{titlesec}
+% Titles remain in the roman (serif) typeface: no \sffamily anywhere in headings.
+\titleformat{\chapter}[display]{\normalfont\rmfamily}{\Large\bfseries \chaptername\ \thechapter}{9pt}{\Huge\bfseries}
+\titlespacing*{\chapter}{0pt}{8pt}{25pt}
+\titleformat{\section}{\normalfont\rmfamily\Large\bfseries}{\thesection}{.8em}{}
+\titleformat{\subsection}{\normalfont\rmfamily\large\bfseries}{\thesubsection}{.7em}{}
+\titleformat{\subsubsection}{\normalfont\rmfamily\normalsize\bfseries}{\thesubsubsection}{.6em}{}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\textsc{RecycleVision}}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+\usepackage{listings}
+\lstdefinestyle{rvcode}{basicstyle=\ttfamily\scriptsize,keywordstyle=\bfseries,commentstyle=\itshape,frame=single,rulecolor=\color{RVline},breaklines=true,showstringspaces=false,backgroundcolor=\color{RVpale},aboveskip=9pt,belowskip=9pt}
+\lstset{style=rvcode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric}
+\usepackage{xurl}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={RecycleVision - Segmentation zero-shot et perception industrielle},pdfauthor={Achraf ZAHID; Yahya SAHNOUN; Khalid ABOUELFARAJ; Mohamed Amine EL ARBANI},pdfsubject={Rapport de projet - SAM, GrabCut, YOLO, PackWISE}}
+\usepackage[backend=biber,style=numeric,sorting=none,maxbibnames=6]{biblatex}
+\addbibresource{references.bib}
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\newenvironment{keyfinding}{\par\smallskip\begin{quote}\itshape}{\end{quote}\smallskip}
+\newenvironment{methodnote}{\par\smallskip\begin{quote}}{\end{quote}\smallskip}
+\newcommand{\RVfig}[4][0.87]{\begin{figure}[htbp]\centering\includegraphics[width=#1\linewidth]{figures/#2}\caption{#3}\label{#4}\end{figure}}
+\newcommand{\RVfixedfig}[4][0.87]{\begin{figure}[H]\centering\includegraphics[width=#1\linewidth]{figures/#2}\caption{#3}\label{#4}\end{figure}}
+\newcommand{\RVsource}[1]{\par\noindent{\footnotesize\color{RVgray}Source : #1}\par}
+\newcommand{\notmeasured}{\emph{Non mesuré dans cette étude}}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parindent}{1.15em}
+\setlength{\parskip}{0.22em}
+\emergencystretch=2em
+\begin{document}
+\input{cover.tex}
+\pagenumbering{roman}
+\input{preliminaries.tex}
+\tableofcontents\clearpage
+\listoffigures\clearpage
+\listoftables\clearpage
+\pagenumbering{arabic}
+\input{chapters/01_cadre_et_fondements.tex}
+\input{chapters/02_modeles_et_protocoles.tex}
+\input{chapters/03_donnees_et_systeme.tex}
+\input{chapters/04_evaluation_zero_shot.tex}
+\input{chapters/05_robustesse_et_adaptation.tex}
+\input{chapters/06_segmentation_automatique.tex}
+\input{chapters/07_analyse_qualitative_et_industrielle.tex}
+\input{chapters/08_reproductibilite_et_conclusion.tex}
+\appendix
+\input{chapters/A_gallery.tex}
+\input{chapters/B_protocols.tex}
+\input{chapters/C_metrics.tex}
+\input{chapters/D_roadmap.tex}
+\printbibliography[heading=bibintoc,title={Références bibliographiques}]
+\end{document}

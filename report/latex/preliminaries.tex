@@ -1,0 +1,45 @@
+\chapter*{Remerciements}\addcontentsline{toc}{chapter}{Remerciements}
+Nous adressons nos remerciements à \textbf{Pr. ABOUTABIT} pour l'encadrement de ce travail en vision par ordinateur et pour la consigne qui en constitue le point de départ : découvrir et évaluer les modèles de segmentation universelle sans réentraînement. L'extension du projet vers l'apprentissage supervisé et l'étude du compromis qualité--latence répond à une volonté d'approfondir, sans confondre ces résultats avec la tâche initiale. Nous remercions également les auteurs des ressources logicielles ouvertes et l'équipe de diffusion de PackWISE v2, qui rendent ce protocole reproductible.
+
+\chapter*{Résumé}\addcontentsline{toc}{chapter}{Résumé}
+Ce rapport présente \textbf{RecycleVision}, un système d'étude et de démonstration de la segmentation de déchets d'emballages sur des images de convoyeur. La question centrale est de savoir dans quelles conditions un modèle de fondation de segmentation, le \emph{Segment Anything Model} (SAM) ViT-B, peut être utilisé \emph{zero-shot}, sans adaptation préalable à PackWISE v2. Le protocole académique principal compare SAM à GrabCut à partir de la \textbf{même boîte englobante de référence}. Des extensions étudient la dégradation sous perturbation des boîtes, une adaptation du décodeur SAM, un modèle YOLO11n-seg entraîné sur PackWISE et un pipeline automatique combinant détection YOLO et masques SAM.
+
+Sur la validation guidée (241 objets sur 84 images), SAM atteint une intersection sur union moyenne de \textbf{0,9091}, contre \textbf{0,7466} pour GrabCut. Sur le test guidé (247 objets sur 84 images), les résultats sont de 0,9056 et 0,7458. Une réduction de 20\% de chaque côté de la boîte abaisse l'IoU moyenne de SAM à 0,3407, alors qu'un agrandissement de même amplitude l'abaisse seulement à 0,8494. L'adaptation du seul décodeur atteint 0,8843 sur validation, en retrait de 2,48 points de pourcentage par rapport à SAM non modifié. En automatique, YOLO spécialisé atteint un F1 à seuil d'IoU masque 0,5 de 0,7731 sur validation et 0,7821 sur test post-hoc ; le pipeline YOLO$\rightarrow$SAM atteint respectivement 0,7783 et 0,7889, mais son temps médian par image est environ 53 fois plus élevé. L'analyse détaillée identifie un avantage robuste du modèle de fondation en segmentation guidée et une supériorité pratique du détecteur spécialisé pour le débit, tout en soulignant l'absence de preuve d'une généralisation à d'autres installations.
+
+\textbf{Mots clés :} vision par ordinateur ; segmentation d'instances ; modèle de fondation ; zero-shot ; SAM ; GrabCut ; PackWISE ; YOLO ; robustesse ; inférence industrielle.
+
+\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
+\begin{otherlanguage}{english}
+RecycleVision investigates the use of the original Segment Anything Model (SAM ViT-B) for zero-shot instance-mask generation on real recycling-conveyor imagery. The core academic experiment compares untouched SAM weights with GrabCut using identical ground-truth bounding-box prompts, followed by a controlled perturbation study. A distinct supervised extension evaluates SAM decoder-only fine-tuning, a PackWISE-trained YOLO11n segmentation model, and a YOLO-to-SAM automatic hybrid.
+
+On 241 guided validation objects, SAM achieves mean IoU 0.9091 compared with 0.7466 for GrabCut; guided test results are 0.9056 versus 0.7458. Although box expansion is comparatively well tolerated, shrinking both sides by 20 percent reduces SAM mean IoU to 0.3407. Decoder-only fine-tuning yields 0.8843 validation IoU, lower than the original model. On the automatic task, training YOLO on PackWISE increases instance-level F1 at mask IoU 0.5 from 0.1061 to 0.7731 on validation. The YOLO-to-SAM hybrid reaches 0.7783, but at dramatically greater computational cost. Post-hoc test evaluations preserve the ordering. The study separates oracle-box-guided segmentation from autonomous instance discovery, reports reproducibility constraints, and discusses the limits of claims about real industrial deployment.
+
+\textbf{Keywords:} image segmentation, zero-shot, foundation models, waste sorting, computer vision, SAM, YOLO, experimental robustness.
+\end{otherlanguage}
+
+\chapter*{Guide de lecture et conventions}\addcontentsline{toc}{chapter}{Guide de lecture et conventions}
+Le document distingue explicitement les \textbf{résultats mesurés} sur les journaux et fichiers fournis, les \textbf{observations visuelles} tirées des planches d'images, les \textbf{analyses interprétatives} proposées par les auteurs et les \textbf{perspectives} non implémentées. Toutes les valeurs sont exprimées dans leur protocole propre. Ainsi, une IoU de segmentation guidée avec boîte de vérité terrain n'est pas une mesure de détection automatique ; une médiane de temps de décodage SAM n'est pas une latence totale ; un score F1 d'instances à seuil fixé n'est pas une mesure mAP. Les évaluations automatiques nouvellement conduites sur le jeu de test sont clairement désignées comme \emph{post-hoc}, ce jeu ayant déjà été consulté pour l'expérience guidée.
+
+\begin{keyfinding}
+\textbf{Principe de traçabilité.} Les légendes des figures provenant des planches \texttt{val\_batch*} et \texttt{train\_batch*} indiquent qu'il s'agit des visualisations fournies par le projet. Elles ne doivent pas être prises comme des preuves indépendantes de performance au-delà des métriques effectivement calculées.
+\end{keyfinding}
+
+\chapter*{Glossaire et notations}\addcontentsline{toc}{chapter}{Glossaire et notations}
+\begin{longtable}{p{2.8cm}p{11.6cm}}
+\toprule Terme & Définition opérationnelle dans RecycleVision \\ \midrule\endhead
+SAM & Segment Anything Model ; modèle de fondation de segmentation conditionné par une invite visuelle.\\
+ViT-B & Variante du \emph{Vision Transformer} utilisée comme encodeur visuel SAM.\\
+Zero-shot & Inférence sans ajustement des poids du modèle sur PackWISE ; une boîte peut être fournie.\\
+IoU & Intersection over Union entre masque prédit et vérité terrain.\\
+Dice & Score de similarité calculé sur deux masques binaires.\\
+COCO & Format structurant images, catégories, annotations, polygones ou masques RLE.\\
+RLE & Run-Length Encoding, encodage compact d'un masque pixel à pixel.\\
+GrabCut & Extraction interactive avant-plan/arrière-plan par coupes de graphe itératives.\\
+YOLO & Famille de modèles de détection et de segmentation rapide ; ici YOLO11n-seg.\\
+F1$_{0.5}$ & F1 d'appariement des instances à un seuil d'IoU masque de 0,5.\\
+Faux négatif & Objet annoté sans prédiction correctement appariée.\\
+Boîte oracle & Boîte fournie directement par la vérité terrain ; non disponible en production.\\
+Bootstrap groupé & Rééchantillonnage des images, en conservant les objets d'une même image groupés.\\
+Post-hoc & Analyse de test effectuée après consultation préalable du domaine/jeu de test.\\
+\bottomrule
+\end{longtable}

@@ -1,0 +1,95 @@
+\chapter{Modèles étudiés et protocoles de comparaison}
+
+\label{ch:methodes}
+
+
+Une comparaison scientifique ne peut être interprétée qu'en connaissant les entrées et les sorties de chaque méthode. Nous explicitons d'abord les principes des trois familles utilisées, puis leurs protocoles d'évaluation. En particulier, une segmentation guidée par boîte de vérité terrain et une détection--segmentation automatique sont des tâches distinctes : leur donner une seule métrique sous un intitulé commun serait incorrect.
+
+
+\section{Algorithmes étudiés : GrabCut, SAM et YOLO}
+\subsection{GrabCut : référence classique interactive}
+GrabCut est une méthode de segmentation avant-plan/arrière-plan fondée sur la modélisation statistique des couleurs et l'optimisation itérative d'une énergie de graphe. Introduite par Rother, Kolmogorov et Blake, elle simplifie l'interaction utilisateur grâce à une initialisation sous forme de rectangle \cite{rother2004grabcut}. L'algorithme distingue les pixels supposés appartenir au fond, les pixels potentiellement de premier plan et des états plus ou moins certains. Des modèles de mélange gaussien décrivent les distributions de couleur, tandis que le terme de régularisation favorise des frontières cohérentes.
+
+Une formulation schématique consiste à minimiser $E(\alpha,\theta,I)=U(\alpha,\theta,I)+V(\alpha,I)$, où $\alpha$ est l'étiquetage binaire, $\theta$ paramètre les distributions de couleur et $V$ pénalise certaines discontinuités entre voisins. Les mises à jour alternent l'estimation des paramètres et la minimisation de graphe. En pratique, l'implémentation OpenCV permet d'initialiser le calcul par une boîte. Cela en fait une référence appropriée, car la même boîte est admissible dans le protocole SAM.
+
+GrabCut conserve des avantages importants : il ne requiert pas de checkpoint de fondation de centaines de mégaoctets, fonctionne sur CPU et peut être efficace lorsque l'objet diffère nettement du fond. Il ne faut donc pas le considérer comme une méthode artificiellement faible. En revanche, ses hypothèses de couleur et ses décisions locales peuvent échouer lorsque les couleurs du fond et de l'objet se ressemblent, lorsque l'objet est très transparent ou lorsque plusieurs régions sont entremêlées dans la boîte.
+
+\subsection{SAM : architecture générale}
+Le Segment Anything Model propose une tâche de segmentation \emph{promptable} et un modèle capables de généraliser à de nouveaux objets sans apprentissage spécifique à chaque jeu \cite{kirillov2023sam,metaSAMgithub}. Dans la version originale, trois blocs principaux peuvent être distingués : un encodeur d'image fondé sur un Vision Transformer, un encodeur de prompt et un décodeur de masque. L'encodeur d'image calcule une représentation dense de la scène ; l'encodeur de prompt transforme des points, boîtes ou masques en embeddings ; le décodeur combine les deux pour produire une ou plusieurs propositions de segmentation.
+
+Dans RecycleVision, nous retenons \textbf{SAM ViT-B}, un compromis entre accessibilité et qualité. Son checkpoint officiel est \texttt{sam\_vit\_b\_01ec64.pth}. La chaîne d'inférence utilise les poids d'origine pour le protocole zero-shot. Les boîtes COCO au format $[x,y,w,h]$ sont converties en $[x_{\min},y_{\min},x_{\max},y_{\max}]$ avant de servir de prompts. L'image étant encodée une fois, il est possible de prédire plusieurs masques à partir de boîtes différentes sans répéter tout l'encodeur visuel.
+
+Cette séparation a une conséquence pour l'interprétation de la latence. La mesure d'un décodage par boîte après extraction des caractéristiques ne représente pas le temps nécessaire à l'arrivée d'une nouvelle image. Les essais ont mesuré un décodage médian voisin de quelques millisecondes, mais l'encodage de la scène se situe à une tout autre échelle temporelle. Il serait donc incorrect de conclure que SAM complet est nécessairement plus rapide que GrabCut en divisant simplement leurs temps par boîte.
+
+\subsection{Ce que signifie vraiment \emph{zero-shot}}
+Le modèle de base n'a pas été ajusté sur les annotations PackWISE avant l'inférence guidée. C'est dans ce sens précis que le terme \emph{zero-shot} est utilisé. La boîte de référence fournit toutefois une information privilégiée : elle dit déjà où se trouve l'objet cible. Une telle boîte n'est pas disponible à l'inférence dans un système automatique sans détecteur ou sans opérateur. Le résultat zero-shot mesure donc la capacité de SAM à tracer une frontière lorsque l'objet est indiqué, non sa capacité à découvrir spontanément tous les déchets.
+
+Les versions ultérieures de la famille Segment Anything, notamment SAM 2, ajoutent des mécanismes adaptés aux images successives et à la segmentation vidéo \cite{ravi2024sam2}. Elles ne font pas partie des modèles effectivement évalués ici. Les mentionner permet de situer la progression des modèles, mais les résultats numériques de ce rapport restent exclusivement attachés à SAM ViT-B original et aux variantes dérivées décrites dans les journaux expérimentaux.
+
+\subsection{Fine-tuning limité au décodeur SAM}
+Une première adaptation supervisée conserve l'encodeur d'image et l'encodeur de prompts gelés, tout en optimisant les paramètres du décodeur de masques à partir des annotations PackWISE. Ce choix réduit le volume de paramètres mis à jour et autorise l'entraînement sur une carte graphique grand public. Il n'est toutefois pas équivalent à un fine-tuning complet : la représentation visuelle d'amont demeure celle du modèle préentraîné, et seul le mécanisme qui transforme les embeddings en masques apprend de nouvelles pondérations.
+
+Dans ce protocole, l'objectif d'entraînement agrège des erreurs de masque, tandis que le critère de sélection du checkpoint est l'IoU moyenne sur validation. La fonction de perte et la métrique ne sont donc pas identiques. Une perte qui diminue n'implique pas mécaniquement une augmentation de l'IoU, notamment si les exemples difficiles et les objets majoritaires ne contribuent pas de la même manière aux deux agrégations.
+
+\subsection{YOLO11n-seg : localisation et masque sans prompt humain}
+YOLO11n-seg appartient à une famille d'architectures visant l'inférence visuelle rapide et prend en charge la segmentation d'instances \cite{ultralyticsyolo11,ultralyticsseg}. Ici, le modèle est spécialisé pour une classe unique appelée \texttt{waste}. La simplification à une seule classe sert l'objectif de découverte et de délimitation des instances ; elle supprime volontairement les distinctions fines entre les 23 catégories d'origine de PackWISE. L'architecture fournit, pour une image, des candidats avec boîte, confiance et masque associé.
+
+Le modèle d'origine préentraîné sur COCO possède un vocabulaire sémantique différent. L'importance de l'adaptation sur PackWISE doit donc être lue comme l'effet combiné d'un ajustement de détecteur et de la reformulation du problème en une classe cible. Une comparaison avec YOLO original ne démontre pas uniquement l'amélioration intrinsèque d'un masque à localisation fixée ; elle mesure une performance automatique complète sous un changement de définition de la tâche.
+
+\subsection{Chaîne hybride YOLO $\rightarrow$ SAM}
+Le mode hybride remplace les masques natifs de YOLO par des masques SAM produits à partir des \textbf{mêmes boîtes prédites par YOLO}. Les deux chaînes partagent donc les propositions de localisation. Cette comparaison isole, autant que possible, l'effet du module de segmentation après la détection. Elle permet aussi de mettre en évidence une limite structurelle : une instance qui n'est pas proposée par YOLO ne pourra pas être récupérée par SAM en aval, sauf mécanisme de recherche supplémentaire non implémenté dans cette expérience.
+
+La comparaison hybride doit rapporter simultanément les faux positifs, les faux négatifs, la qualité moyenne des masques et le temps total par image. Une amélioration du masque sur quelques objets peut accroître légèrement le F1 sans suffire à compenser l'encodage SAM exécuté pour chaque nouvelle image. Ce compromis est un résultat technique essentiel du projet.
+
+
+\section{Méthodologie expérimentale et métriques}
+\subsection{Protocole de référence : segmentation guidée}
+L'expérience académique conserve les poids officiels de SAM ViT-B et fournit aux deux algorithmes une boîte de localisation extraite de l'annotation COCO. À chaque instance retenue correspond une paire $(I_i,G_i)$ composée de l'image et de son masque de vérité terrain. La boîte $B_i$ correspond à la localisation de cet objet. SAM et GrabCut reçoivent la même information : $P_i^{\mathrm{SAM}}=f_{\mathrm{SAM}}(I_i,B_i)$ et $P_i^{\mathrm{GC}}=f_{\mathrm{GC}}(I_i,B_i)$.
+
+Le protocole facilite une comparaison appariée parce que les identifiants d'image et d'annotation sont identiques entre méthodes. La différence de score par objet, $\Delta_i=\operatorname{IoU}(P_i^{\mathrm{SAM}},G_i)-\operatorname{IoU}(P_i^{\mathrm{GC}},G_i)$, peut être agrégée à l'échelle du sous-ensemble étudié. Les annotations filtrées par la limite de trois objets par image et par taille minimale ne contribuent pas à la moyenne. Ce détail est explicitement reporté dans les tableaux de population.
+
+\subsection{Définition de l'IoU et de Dice}
+La mesure centrale est la proportion de surface commune entre masque prédit et masque annoté :
+\begin{equation}
+\mathrm{IoU}=\frac{TP_{\text{pixels}}}{TP_{\text{pixels}}+FP_{\text{pixels}}+FN_{\text{pixels}}}.
+\end{equation}
+Le score Dice se calcule par $2TP_{\text{pixels}}/(2TP_{\text{pixels}}+FP_{\text{pixels}}+FN_{\text{pixels}})$. Dans un jeu d'objets de tailles très différentes, une moyenne non pondérée accorde le même poids statistique à un petit déchet qu'à une grande feuille d'emballage. C'est un choix utile pour la qualité par instance, mais il doit être connu du lecteur. Une IoU globale pondérée par le nombre total de pixels pourrait produire une conclusion légèrement différente.
+
+\subsection{Comparaison d'instances entièrement automatiques}
+Le modèle YOLO produit des collections de prédictions et non un seul masque défini par une boîte oracle. L'évaluation automatique associe les masques prédits aux objets annotés à l'aide d'un appariement exclusif fondé sur l'IoU des masques. À seuil de 0,5, un appariement admissible produit un vrai positif ; une prédiction non appariée est un faux positif ; un objet de référence non couvert est un faux négatif. Les mesures résultantes sont :
+\begin{align}
+\mathrm{Pr\acute ecision}&=\frac{TP}{TP+FP}, &
+\mathrm{Rappel}&=\frac{TP}{TP+FN},\\
+F1&=\frac{2\,\mathrm{Pr\acute ecision}\,\mathrm{Rappel}}{\mathrm{Pr\acute ecision}+\mathrm{Rappel}}.
+\end{align}
+L'algorithme d'appariement utilisé est de type hongrois sur une matrice de similarité, puis applique la contrainte de seuil. Cela réduit le risque d'attribuer plusieurs prédictions au même objet et explicite ce que signifie « instance détectée ». Le F1 rapporté ici est mesuré \textbf{à un seuil fixe d'IoU masque 0,5}. Il ne s'agit ni d'une \emph{average precision} intégrée sur la confiance, ni d'une mAP moyenne sur plusieurs seuils IoU.
+
+\subsection{IoU moyenne incluant les objets manqués}
+Un second indicateur automatique calcule pour chaque objet annoté sa meilleure IoU parmi les propositions de la même image, en attribuant zéro à une instance dépourvue de région pertinente. Les fichiers fournis rapportent une moyenne par image, puis la moyenne des images admissibles. Cette moyenne n'est pas égale, en général, à la moyenne pondérée par le nombre de vérité-terrains. Une image contenant deux objets et une autre contenant trente objets y contribuent avec un poids similaire après agrégation par image.
+
+Le rapport conserve la définition effectivement utilisée dans les scripts, et signale séparément toute agrégation recalculée au niveau des objets. Le terme \emph{mean GT-best IoU including misses} désigne ici une qualité de couverture par référence, pas une IoU de segmentation d'objet apparié exclusivement. Dans les tableaux automatiques, nous lui donnons un titre distinct pour ne pas la confondre avec le score guidé.
+
+\subsection{Latence : définir ce que l'on chronomètre}
+Les temps de calcul sont sensibles à la phase mesurée. Pour SAM, l'encodage d'une nouvelle image peut dominer la durée du calcul ; si l'on réutilise l'embedding pour dix boîtes, chaque décodage supplémentaire coûte nettement moins cher. Pour GrabCut, chaque extraction peut répéter l'optimisation de graphe, généralement sur CPU. Pour YOLO et l'hybride, la mesure par image comprend des étapes différentes, notamment l'encodage SAM dans la chaîne hybride.
+
+La validation automatique donne des médianes d'environ 9,03 ms par image pour YOLO spécialisé et 481,35 ms pour YOLO$\rightarrow$SAM. Le test post-hoc donne respectivement 9,40 ms et 508,27 ms. Le fait que la première mesure soit plus courte ne signifie pas que le système complet est capable d'atteindre un nombre stable d'images par seconde égal à l'inverse de cette médiane en production : chargement, files d'attente, transferts, mémoire et concurrence doivent être intégrés.
+
+\subsection{Inférence statistique et niveaux de dépendance}
+Les 241 objets guidés proviennent de seulement 84 images. Ils ne sont donc pas nécessairement indépendants. Une procédure de bootstrap qui tirerait les 241 lignes au hasard sous-estimerait potentiellement l'incertitude parce que des objets d'une même image partagent l'éclairage, le contexte et les conditions d'acquisition. Les intervalles de confiance reportés pour la comparaison de validation utilisent un rééchantillonnage \textbf{par image}, préservant ensemble les objets observés dans chaque photographie \cite{efron1979bootstrap}.
+
+L'intervalle à 95\% de la différence moyenne d'IoU entre SAM et GrabCut sur validation est $[0,12777\,;0,19697]$. Il décrit l'incertitude sous ce schéma de rééchantillonnage et cette population de validation. Il ne constitue pas une garantie de transfert à un autre site de tri. Les valeurs de test reportées plus tard confirment la stabilité dans le découpage PackWISE, mais la proximité éventuelle entre frames de convoyeur réduit la portée d'une généralisation externe.
+
+\begin{table}[htbp]\centering\caption{Séparation méthodologique des familles de comparaison}\begin{tabularx}{\linewidth}{p{26mm}p{29mm}p{30mm}X}\toprule Famille & Entrée de localisation & Population & Mesure principale\\\midrule
+SAM vs GrabCut & Boîte oracle COCO & 241 val., 247 test & IoU et Dice par objet\\
+SAM adapté & Boîte oracle COCO & 241 val. & IoU appariée au SAM original\\
+Robustesse SAM & Boîte oracle modifiée & 241 objets val. & IoU selon perturbation\\
+YOLO original/adapté & Aucune boîte oracle & 990 val., 1054 test & F1 d'instances @ IoU masque 0,5\\
+YOLO$\rightarrow$SAM & Boîtes \emph{prédites} par YOLO & Identique à YOLO & F1, meilleure IoU/GT et temps/image\\
+\bottomrule\end{tabularx}\label{tab:metricfamilies}\end{table}
+
+\subsection{Contrôle du test et statut post-hoc}
+Le test guidé a été exécuté après l'exploration de la validation. Les tests automatiques ont été conduits plus tard, alors que le jeu de test PackWISE avait déjà été inspecté dans le cadre du projet. Nous les désignons donc comme des \textbf{évaluations test post-hoc}, et non comme une nouvelle confirmation parfaitement aveugle. Cette transparence évite de transformer le test en validation déguisée. Une future étude multisite exigerait un jeu totalement indépendant, non consulté pendant la conception.
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+Cette distinction méthodologique gouverne la suite de l'étude. Les choix de données et d'implémentation détaillés au chapitre~\ref{ch:donnees} définissent l'espace dans lequel chaque protocole est réellement exécuté, plutôt qu'un scénario abstrait où tous les modèles auraient les mêmes entrées.

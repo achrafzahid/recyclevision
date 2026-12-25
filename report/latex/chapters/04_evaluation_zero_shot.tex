@@ -1,0 +1,94 @@
+\chapter{Évaluation zero-shot et portée statistique des résultats}
+
+\label{ch:zeroshot}
+
+
+Le présent chapitre répond directement à la consigne académique : vérifier, sans entraîner SAM sur PackWISE, sa qualité de segmentation par rapport à une méthode classique. Les boîtes de référence étant partagées par SAM et GrabCut, la question traitée concerne la délimitation des masques après désignation de l'objet, et non la détection automatique. Nous faisons ensuite une lecture statistique de l'écart mesuré.
+
+
+\section{Comparaison guidée SAM contre GrabCut}
+\subsection{Résultats globaux sur la validation}
+Le premier benchmark porte sur 241 annotations éligibles dans 84 images de validation. Avec la même boîte de référence, \textbf{SAM ViT-B} atteint une \textbf{IoU moyenne de 0,9091}, contre \textbf{0,7466 pour GrabCut}. Les Dice moyens rapportés sont respectivement d'environ 0,943 et 0,814. La différence moyenne appariée est de $+0,16253$, soit \textbf{+16,25 points de pourcentage} d'IoU. SAM obtient une meilleure IoU sur 217 objets, GrabCut sur 24 ; aucune égalité exacte n'est comptabilisée dans ce sous-ensemble.
+
+Cet écart est à la fois substantiel en moyenne et relativement fréquent à l'échelle des objets. L'intervalle bootstrap groupé par image pour la différence moyenne d'IoU est $[0,12777\,;0,19697]$. Il demeure au-dessus de zéro dans le protocole considéré. Une telle conclusion ne signifie toutefois pas que SAM gagne sur chaque instance : les 24 gains de GrabCut et les cas de très faible IoU SAM sont particulièrement utiles pour l'analyse des limites.
+
+\RVfig[0.88]{paired_iou_scatter.png}{Comparaison appariée SAM / GrabCut sur 241 annotations de validation. La diagonale représente l'égalité des IoU. Les points au-dessus favorisent SAM.}{fig:pairedscatter}
+
+Le nuage de points montre une concentration de nombreuses observations vers les IoU élevées, mais aussi une dispersion importante. Plusieurs masques GrabCut médiocres correspondent à des masques SAM très bons : c'est un scénario typique de gain du modèle de fondation. À l'inverse, quelques points sous la diagonale rappellent que des contours produits par la méthode classique peuvent mieux coïncider avec l'annotation lorsque le fond présente une séparation de couleur favorable.
+
+\RVfixedfig[0.83]{guided_real_example.png}{Exemple de comparaison réellement exécutée sur PackWISE : image de recyclage, masque COCO de référence et masques obtenus avec la même boîte d'objet. GrabCut atteint 0,925 d'IoU et SAM ViT-B 0,931 sur cette instance. L'exemple illustre un cas favorable aux deux méthodes et ne remplace pas les moyennes de population.}{fig:guidedreal}
+
+Cet exemple permet d'observer un contrôle de segmentation à l'échelle d'une instance, et pas seulement une courbe moyenne. Le gain de SAM est ici faible : les différences sont principalement à apprécier dans la précision des contours au regard de la référence. Ce cas a été choisi pour illustrer la procédure commune de masquage ; il ne doit pas être confondu avec un exemple de gain maximal.
+
+\subsection{Vérification sur le sous-ensemble de test}
+Le test guidé, avec les mêmes réglages de filtrage et une nouvelle population de 247 objets sur 84 images, donne \textbf{0,9056 pour SAM} et \textbf{0,7458 pour GrabCut}. La différence de l'ordre de 0,160 reste très proche de celle observée en validation. Cette stabilité est un argument favorable à la reproductibilité au sein de PackWISE.
+
+\RVfig[0.87]{guided_val_test_new.png}{Comparaison des IoU moyennes guidées sur validation et test. Les modèles reçoivent la boîte de référence COCO ; les deux populations ont respectivement 241 et 247 objets.}{fig:guidedvt}
+
+\begin{table}[htbp]\centering\caption{Résumé des performances guidées mesurées}\begin{tabular}{lrrrr}\toprule Split & Objets & SAM IoU & GrabCut IoU & Écart SAM--GC\\\midrule
+Validation & 241 & 0,90910 & 0,74657 & +0,16253\\
+Test & 247 & 0,90564 & 0,74575 & +0,15989\\
+\bottomrule\end{tabular}\label{tab:guidedmain}\end{table}
+
+Ce résultat de test ne démontre pas l'absence de toute forme de surajustement au corpus, car les ensembles peuvent partager des caractéristiques de capture et les splits proviennent du même domaine. Il confirme néanmoins que l'avantage guidé mesuré n'est pas propre aux 241 seules annotations de validation.
+
+\subsection{Effet de la taille des objets}
+Les résultats fournis ont été regroupés en terciles de surface de boîte après redimensionnement : 80 petits objets, 80 moyens et 81 grands. Dans chaque groupe, SAM obtient une IoU moyenne supérieure à GrabCut. La figure correspondante indique une différence particulièrement visible dans le groupe des petits objets, où GrabCut subit davantage de pertes. Dans ce protocole, les objets extrêmement petits peuvent cependant avoir été exclus par le filtre d'aire minimale de 64 pixels carrés.
+
+\RVfig[0.90]{mean_iou_by_box_size.png}{IoU moyenne selon trois terciles de surface de boîte dans l'image redimensionnée (80, 80 et 81 objets).}{fig:boxsize}
+
+Il est tentant d'en déduire que SAM résout définitivement la segmentation des petits déchets. Une telle conclusion serait trop forte. Le graphique représente les objets \emph{éligibles et sélectionnés}, non toutes les instances minuscules de PackWISE. Pour évaluer spécifiquement l'extrême petite taille, il faudrait conserver les objets filtrés et étudier la sensibilité au choix de résolution ou l'utilisation de tuiles haute résolution.
+
+\subsection{Résultats par catégorie d'annotation}
+L'analyse par catégorie révèle des écarts hétérogènes. Parmi les classes représentées dans le sous-ensemble guidé figurent les films et sacs plastiques, les pots et gobelets, les emballages en feuille d'aluminium, les catégories mal définies et plusieurs types de bouteilles ou de cartons. Les effectifs sont très inégaux. Une classe comptant seulement trois exemples ne peut pas porter la même force de conclusion qu'une classe représentée par près d'une centaine d'annotations.
+
+\RVfig[0.94]{mean_iou_by_category.png}{IoU moyenne par catégorie d'annotation dans le sous-ensemble guidé de validation. Les effectifs apparaissent dans les étiquettes de l'axe horizontal.}{fig:bycategory}
+
+La catégorie \texttt{undefined} montre un écart particulièrement large en faveur de SAM dans les valeurs observées, mais l'étiquette elle-même est imprécise : il n'est pas possible d'interpréter cet effet comme une propriété physique uniforme de matériaux identiques. Les différences par catégorie sont donc des résultats descriptifs qui orientent l'examen d'images, plutôt que des preuves causales d'une supériorité liée à une matière donnée.
+
+\subsection{Observations qualitatives et interprétation}
+Les planches de validation montrent que SAM gère souvent mieux les régions d'emballages déformés sur le fond du convoyeur. Une représentation apprise à grande échelle peut exploiter la continuité de forme et les relations contextuelles au-delà d'un simple contraste de couleur. GrabCut reste néanmoins pertinent pour les objets isolés et bien contrastés. Les observations sont compatibles avec cette interprétation, mais les images fournies ne permettent pas d'isoler un mécanisme causal interne à SAM.
+
+Dans les cas difficiles, la question n'est pas seulement « la frontière est-elle belle ? » mais « la frontière correspond-elle à la convention d'annotation ? ». Une feuille transparente pourrait laisser voir du fond à l'intérieur de son contour ; l'algorithme peut remplir ou exclure certaines zones et perdre de l'IoU sans que son résultat paraisse immédiatement absurde. C'est pourquoi les conclusions principales utilisent les scores calculés à partir des références plutôt que la seule qualité esthétique des superpositions.
+
+\begin{keyfinding}
+\textbf{Résultat principal :} dans un protocole \emph{box-guided} équitable et sans réentraînement, SAM ViT-B produit des masques plus proches des références PackWISE que GrabCut. La même conclusion se retrouve sur les deux sous-ensembles évalués, mais ne renseigne pas la localisation autonome de déchets.
+\end{keyfinding}
+
+
+\section{Analyse des données appariées et validité statistique}
+\subsection{Unité statistique et agrégation}
+Les fichiers de métriques contiennent plusieurs lignes par image lorsque plusieurs objets sont sélectionnés. Les paires sont identifiées par \texttt{image\_id} et \texttt{annotation\_id} : c'est l'unité élémentaire de la comparaison guidée. L'image est une unité de regroupement, car ses objets partagent lumière, fond, échelle et cadre de capture. Pour l'analyse automatique, la totalité des prédictions d'une image contribue à des totaux de TP, FP et FN ; les fractions globales sont calculées après agrégation de ces comptes, et non comme moyenne simple des F1 individuels d'image.
+
+L'influence de l'unité de calcul est particulièrement visible pour le score de meilleure IoU par objet de vérité terrain. Les scripts de la chaîne automatique rapportent 0,7616 pour YOLO spécialisé et 0,7766 pour l'hybride comme moyennes par image. Une autre agrégation, pondérée par le nombre d'objets de référence de chaque image, donne environ 0,7107 et 0,7244 dans l'analyse de validation fournie. Les deux agrégations sont valides pour des questions différentes ; elles ne doivent pas être fusionnées sans préciser leurs poids.
+
+\subsection{Variabilité et bootstrap groupé}
+La différence moyenne d'IoU SAM--GrabCut sur validation est de 0,16253. L'intervalle bootstrap groupé par image, $[0,12777\,;0,19697]$, exclut zéro. Le rééchantillonnage prend les images comme clusters, puis conserve les contributions des objets associés. Ce choix est préférable à un tirage naïf de lignes lorsque les objets d'un même cadre ne sont pas indépendants. L'intervalle décrit la variabilité attendue à l'intérieur de la structure d'échantillonnage choisie, pas la probabilité qu'un site industriel nouveau respecte la même différence.
+
+Le fine-tuning SAM conduit à une variation moyenne de -0,02481 sur les mêmes 241 paires. L'analyse précédente communiquée donne un intervalle bootstrap image-groupe d'environ $[-0,0350\,;-0,0142]$. Il serait erroné de conclure qu'une adaptation du décodeur échoue dans toutes les configurations ; on peut seulement dire qu'elle échoue à améliorer le score moyen de \emph{cette campagne avec ce checkpoint et ces paramètres}.
+
+\subsection{Différences absolues, relatives et pratiques}
+Une hausse de F1 de 0,7731 à 0,7783 paraît faible en valeur absolue : elle représente environ 0,0052, soit 0,52 point de pourcentage. Il serait possible de la présenter comme un pourcentage relatif de la valeur initiale, mais ce choix amplifierait visuellement une différence limitée et serait moins utile pour la décision d'architecture. De même, la hausse de moyenne GT-best IoU d'environ 0,0151 n'équivaut pas à une diminution de 1,51\% d'erreur pixel, faute de définition de ce taux d'erreur.
+
+Pour un système opérationnel, la signification dépend des coûts d'un faux négatif et d'un faux positif. Si un objet dangereux ne peut jamais être manqué, le rappel sera prioritaire ; si une mauvaise prise robotique provoque un arrêt coûteux, la précision peut devenir déterminante. Le rapport ne dispose pas d'une fonction de coût industrielle fournie par un exploitant. Il ne calcule donc pas de valeur économique ou de rendement de tri à partir des métriques visuelles.
+
+\subsection{Le piège des comparaisons inter-protocoles}
+Les valeurs 0,9091 de SAM guidé et 0,7731 de YOLO automatique ne mesurent pas la même variable. La première est une moyenne d'IoU sur des objets déjà désignés par une boîte parfaite ; la seconde est un score de détection et de segmentation d'instances à seuil. On ne peut pas en déduire que SAM est « 13,6 points meilleur » que YOLO dans un système de tri, pas plus qu'on ne peut affirmer que YOLO est « plus rapide » au décodage à partir de temps mesurés sur des portions différentes du calcul.
+
+Pour comparer des architectures dans un scénario commun, le projet introduit le pipeline YOLO$\rightarrow$SAM : les deux chaînes reçoivent les mêmes propositions de localisation et sont évaluées par la même métrique automatique. Cette expérience est bien plus pertinente pour décider de l'utilité marginale de SAM comme raffineur de masques. Elle n'efface toutefois pas les différences de résolution, d'encodage et de post-traitement.
+
+\subsection{Stabilité validation/test et statut du test}
+La proximité des résultats guidés entre validation et test constitue un bon signe de stabilité au sein de PackWISE. Les résultats automatiques post-hoc montrent également une tendance voisine. Ce constat doit être formulé avec précision : le test guidé a été évalué après validation, et la comparaison automatique a été exécutée après la consultation du domaine de test. Il n'y a pas eu de nouvelle capture indépendante ni d'évaluation inter-site ; le projet ne peut donc pas établir une généralisation industrielle globale.
+
+Des variations d'environ quelques points sont susceptibles de provenir du découpage d'images, des catégories présentes ou des détails d'exécution. L'absence d'une grande chute sur un split ne constitue pas une garantie de robustesse face à la poussière, à une nouvelle caméra, à un débit plus élevé ou à un fond différent. La conclusion la plus solide reste attachée au domaine PackWISE v2 et aux configurations explicitement mesurées.
+
+\subsection{Qualité de preuve et hiérarchie des conclusions}
+Nous distinguons trois niveaux de confiance. Le premier réunit les faits enregistrés : nombres d'images, objets, TP, FP, FN, scores, checkpoints et durées. Le deuxième rassemble les inférences appuyées sur ces faits : avantage moyen de SAM guidé, faiblesse du décodeur adapté et coût élevé de l'hybride. Le troisième contient les hypothèses explicatives et perspectives : effets possibles de la transparence, intérêt d'un système de sélection ou bénéfice attendu d'une autre fonction de perte. La hiérarchie évite d'écrire les perspectives comme des résultats établis.
+
+\begin{keyfinding}
+\textbf{Bilan statistique :} des comparaisons appariées et un bootstrap groupé rendent les résultats guidés convaincants à l'intérieur du corpus ; des mesures automatiques communes éclairent les compromis de déploiement ; l'absence d'un domaine externe et la consultation préalable du test limitent la portée des affirmations de généralisation.
+\end{keyfinding}
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+Le constat d'un avantage de SAM en présence d'une boîte de référence ne suffit pas à caractériser sa fiabilité lorsque cette boîte est imparfaite. Le chapitre~\ref{ch:robustesse} étudie précisément cette dépendance et les effets d'une adaptation supervisée.

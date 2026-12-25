@@ -1,0 +1,116 @@
+{
+  "note": "Zero-shot SAM ViT-B; identical object selection to batch_packwise_val.py when CLI settings match; ground-truth boxes guide object selection, not autonomous detection.",
+  "perturbation_definition": "expand/shrink each side by p% of original box width/height; shift both axes p% with reproducible per-annotation signs; boxes clipped to image bounds",
+  "config": {
+    "split": "val",
+    "max_images": 0,
+    "max_objects": 3,
+    "min_area": 64.0,
+    "max_side": 1024,
+    "seed": 42,
+    "percentages": [
+      5,
+      10,
+      20
+    ],
+    "device": "cuda",
+    "model": "sam_vit_b"
+  },
+  "processed_images": 84,
+  "eligible_reference_objects": 241,
+  "total_inferences": 2410,
+  "median_sam_encode_ms_per_image": 408.32,
+  "skipped_images": [],
+  "summary": [
+    {
+      "mode": "reference",
+      "percent": 0,
+      "n": 241,
+      "mean_iou": 0.9091,
+      "median_iou": 0.96098,
+      "mean_delta_vs_reference": 0.0,
+      "median_delta_vs_reference": 0.0
+    },
+    {
+      "mode": "expand",
+      "percent": 5,
+      "n": 241,
+      "mean_iou": 0.9018,
+      "median_iou": 0.96121,
+      "mean_delta_vs_reference": -0.0073,
+      "median_delta_vs_reference": 0.0003
+    },
+    {
+      "mode": "expand",
+      "percent": 10,
+      "n": 241,
+      "mean_iou": 0.88955,
+      "median_iou": 0.9591,
+      "mean_delta_vs_reference": -0.01954,
+      "median_delta_vs_reference": 0.00011
+    },
+    {
+      "mode": "expand",
+      "percent": 20,
+      "n": 241,
+      "mean_iou": 0.84941,
+      "median_iou": 0.94786,
+      "mean_delta_vs_reference": -0.05969,
+      "median_delta_vs_reference": -0.00101
+    },
+    {
+      "mode": "shift",
+      "percent": 5,
+      "n": 241,
+      "mean_iou": 0.89684,
+      "median_iou": 0.95159,
+      "mean_delta_vs_reference": -0.01226,
+      "median_delta_vs_reference": -0.00053
+    },
+    {
+      "mode": "shift",
+      "percent": 10,
+      "n": 241,
+      "mean_iou": 0.83092,
+      "median_iou": 0.90838,
+      "mean_delta_vs_reference": -0.07817,
+      "median_delta_vs_reference": -0.01317
+    },
+    {
+      "mode": "shift",
+      "percent": 20,
+      "n": 241,
+      "mean_iou": 0.55792,
+      "median_iou": 0.59381,
+      "mean_delta_vs_reference": -0.35118,
+      "median_delta_vs_reference": -0.31017
+    },
+    {
+      "mode": "shrink",
+      "percent": 5,
+      "n": 241,
+      "mean_iou": 0.88032,
+      "median_iou": 0.94074,
+      "mean_delta_vs_reference": -0.02878,
+      "median_delta_vs_reference": -0.00329
+    },
+    {
+      "mode": "shrink",
+      "percent": 10,
+      "n": 241,
+      "mean_iou": 0.7072,
+      "median_iou": 0.75733,
+      "mean_delta_vs_reference": -0.2019,
+      "median_delta_vs_reference": -0.14349
+    },
+    {
+      "mode": "shrink",
+      "percent": 20,
+      "n": 241,
+      "mean_iou": 0.34074,
+      "median_iou": 0.31221,
+      "mean_delta_vs_reference": -0.56836,
+      "median_delta_vs_reference": -0.61625
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+\chapter{Tableaux complémentaires et fiches de lecture}
+\section{Récapitulatif transversal des résultats observés}
+Les tableaux principaux ont été répartis dans le corps du manuscrit pour conserver le contexte de chaque expérience. Cette annexe rassemble les valeurs afin de faciliter la préparation de soutenance et la vérification des rapports de calcul. La distinction de protocole doit rester visible même lorsque les modèles sont affichés côte à côte.
+\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}\begin{longtable}{p{33mm}p{29mm}p{24mm}p{48mm}}\caption{Synthèse de l'ensemble des expériences principales}\label{tab:allmetrics}\\\toprule Famille & Configuration & Résultat central & Interprétation acceptable\\\midrule\endfirsthead\toprule Famille & Configuration & Résultat central & Interprétation\\\midrule\endhead
+Guidée validation & GrabCut & IoU 0,7466 & Même boîte oracle que SAM\\
+Guidée validation & SAM original & IoU 0,9091 & Zero-shot sur PackWISE, boîte connue\\
+Guidée test & GrabCut & IoU 0,7458 & Sous-ensemble de 247 annotations\\
+Guidée test & SAM original & IoU 0,9056 & Stabilité dans PackWISE\\
+Robustesse & SAM, boîte +20\% & IoU 0,8494 & Conserve le contexte, ajoute du fond\\
+Robustesse & SAM, boîte translatée 20\% & IoU 0,5579 & Sensible à la localisation\\
+Robustesse & SAM, boîte -20\% par côté & IoU 0,3407 & Réduction sévère du champ\\
+Fine-tuning & SAM décodeur adapté & IoU 0,8843 & En retrait du modèle original\\
+Auto validation & YOLO COCO & F1 0,1061 & Transfert sans adaptation\\
+Auto validation & YOLO PackWISE & F1 0,7731 & Découverte de déchets adaptée\\
+Auto validation & YOLO $\rightarrow$ SAM & F1 0,7783 & Gain marginal, coût élevé\\
+Auto test post-hoc & YOLO COCO & F1 0,1038 & Très faible rappel\\
+Auto test post-hoc & YOLO PackWISE & F1 0,7821 & Baseline automatique pratique\\
+Auto test post-hoc & YOLO $\rightarrow$ SAM & F1 0,7889 & Gain marginal sur le test\\
+\bottomrule\end{longtable}\endgroup
+
+\section{Tableau détaillé des catégories guidées}
+Le tableau suivant provient du CSV de synthèse des catégories fourni dans l'étude de validation. Les effectifs faibles doivent être interprétés avec prudence. Il n'est pas destiné à établir une hiérarchie universelle des matières ; il décrit la composition de l'échantillon guidé.
+\input{tables/category_table.tex}
+
+\section{Exemples chiffrés de robustesse}
+Les écarts de moyenne par rapport à la référence sont reproduits ici avec le même sens de soustraction. Par exemple, la valeur -0,56836 signifie que l'IoU moyenne à réduction 20\% est inférieure de 0,56836 à l'IoU moyenne avec boîte oracle. Un écart absolu de 0,568 ne peut pas être interprété comme « 56,8\% des objets ont été perdus » : il s'agit d'une différence de moyenne d'un indice continu.
+\begin{table}[htbp]\centering\caption{Variations d'IoU moyennes par rapport à la boîte oracle}\begin{tabular}{lrrr}\toprule Perturbation & 5\% & 10\% & 20\%\\\midrule
+Agrandissement & -0,00730 & -0,01954 & -0,05969\\
+Translation & -0,01226 & -0,07817 & -0,35118\\
+Réduction & -0,02878 & -0,20190 & -0,56836\\
+\bottomrule\end{tabular}\end{table}
+
+\section{Calcul d'un F1 automatique : exemple de vérification}
+Sur la validation de YOLO entraîné, les journaux indiquent $TP=748$, $FP=197$ et $FN=242$. La précision vaut $748/(748+197)\approx0,7915$ et le rappel vaut $748/(748+242)\approx0,7556$. Par substitution dans la formule de F1, on obtient $0,7731$. L'exemple vérifie que les valeurs rapportées proviennent d'un comptage d'instances appariées plutôt que de la moyenne d'IoU guidée.
+
+Pour l'hybride test post-hoc, $TP=811$, $FP=191$, $FN=243$. La précision est $811/1002\approx0,8094$ ; le rappel $811/1054\approx0,7694$ ; le F1 associé $0,7889$. Le rapprochement de ces nombres avec ceux du YOLO natif révèle seulement sept vrais positifs supplémentaires, soit une amélioration limitée à l'échelle des 1054 objets annotés.
+
+\section{Pourquoi conserver les données brutes des expériences ?}
+Une capture de graphique ne suffit pas à recréer toutes les statistiques. Les CSV par objet permettent de recalculer les effectifs, de comparer des paires et d'examiner l'effet d'un seuil. Les JSON stockent les réglages et les résumés. Les checkpoints rendent possible une réinférence, mais cette étape n'est pas nécessaire pour vérifier une simple agrégation de scores. Cette hiérarchie de fichiers est une bonne pratique de publication scientifique : le lecteur doit pouvoir distinguer preuves brutes, dérivations et visualisations.

@@ -1,0 +1,85 @@
+\chapter{Cadre de recherche et fondements de la segmentation}
+
+\label{ch:fondements}
+
+
+La segmentation universelle est souvent présentée comme une capacité générique des modèles de fondation. Or son intérêt appliqué dépend du contexte, de la précision attendue et de la manière dont la région cible est indiquée. Ce premier chapitre définit la tâche industrielle étudiée, la commande pédagogique initiale et les concepts nécessaires pour interpréter les expériences. L'objectif est de fixer les questions auxquelles répondent, plus loin, les mesures et les visualisations.
+
+
+\section{Problématique, objectifs et contributions}
+\subsection{De l'image au geste industriel}
+Une caméra placée au-dessus d'un convoyeur de déchets ne voit pas des catégories abstraites mais des surfaces, des ombres, des reflets, des plis et des régions d'occlusion. Une brique de perception visuelle doit transformer ces variations de pixels en informations exploitables. La détection par boîte peut indiquer la position approximative d'un objet ; la segmentation vise à en restituer la surface visible. Cette différence est importante lorsque des pièces s'interpénètrent, que des films souples se replient ou que la surface utile à la préhension ne coïncide pas avec la totalité d'une boîte rectangulaire.
+
+Dans une installation de tri, la segmentation peut être mobilisée pour compter les objets visibles, délimiter une région de manipulation, associer une information de texture à un contour ou générer des annotations destinées à entraîner un détecteur spécialisé. Elle ne décide pas automatiquement du matériau : un sac plastique, une feuille d'aluminium et un emballage multicouche peuvent présenter des apparences voisines. Il serait scientifiquement incorrect d'assimiler un masque bleu superposé à une photographie à une reconnaissance fiable de la composition physique de l'objet.
+
+Le projet \textbf{RecycleVision} est construit sur cette distinction. Nous cherchons d'abord à comprendre ce que sait faire un modèle généraliste de segmentation lorsqu'on lui indique un objet. Nous cherchons ensuite à savoir si ce comportement reste avantageux lorsque l'indication devient imparfaite, et enfin si une architecture spécialisée permet d'éviter toute intervention humaine lors de l'inférence. Ces trois questions correspondent à des niveaux de maturité différents et requièrent des protocoles d'évaluation séparés.
+
+\subsection{Commande universitaire et extension de recherche}
+La consigne de départ porte sur la \emph{segmentation universelle} avec le Segment Anything Model : découvrir les modèles zero-shot, segmenter des objets dans des images variées \emph{sans réentraînement}, comparer le résultat à une segmentation classique et remettre un comparatif visuel assorti de limites observées. La contribution principale doit donc demeurer lisible même si l'on retire toutes les expérimentations supervisées.
+
+Nous avons retenu SAM ViT-B comme méthode zero-shot, et GrabCut comme référence traditionnelle. Le choix de GrabCut n'est pas arbitraire : la méthode accepte une boîte d'initialisation et peut, de ce fait, recevoir exactement la même information de localisation que SAM. Ce protocole n'efface pas leurs différences d'architecture, mais il réduit une source évidente d'injustice expérimentale : donner un objet précisément localisé à l'un, et demander à l'autre de le découvrir seul. Le terme \emph{zero-shot} signifie ici que les poids de SAM ne sont pas réentraînés sur PackWISE ; il ne signifie pas que l'algorithme reçoit une image entièrement dépourvue de prompt.
+
+Une extension est ensuite apparue naturellement. Le résultat d'une application à boîte idéale ne renseigne pas sur la qualité du détecteur chargé de fournir cette boîte en situation opérationnelle. Il a donc fallu mesurer la sensibilité géométrique de SAM à des erreurs contrôlées. L'étape suivante a consisté à entraîner un YOLO11n-seg sur les données disponibles et à comparer ses masques aux masques produits par SAM à partir des boîtes détectées automatiquement. Cette architecture hybride représente un scénario d'intégration plus réaliste que l'expérience initiale, tout en conservant clairement les limites d'un prototype de recherche.
+
+\subsection{Questions de recherche et hypothèses vérifiables}
+\begin{enumerate}[label=\textbf{RQ\arabic*.},leftmargin=15mm]
+\item À boîte de référence identique, un modèle SAM généraliste non adapté produit-il des masques plus proches des annotations que GrabCut sur des images de déchets d'emballages ?
+\item Comment varie la qualité de segmentation lorsque la boîte est agrandie, réduite ou translatée d'une proportion connue ?
+\item Une adaptation supervisée limitée au décodeur de masques de SAM apporte-t-elle une amélioration moyenne mesurable sur ce domaine ?
+\item L'adaptation de YOLO à une classe \texttt{waste} améliore-t-elle la détection et la segmentation automatiques par rapport aux poids COCO non adaptés ?
+\item La chaîne YOLO$\rightarrow$SAM apporte-t-elle un gain de qualité suffisant pour compenser son surcoût en latence ?
+\end{enumerate}
+
+Nous ne formulons pas l'hypothèse que « les modèles de fondation sont toujours meilleurs ». Nous considérons les résultats défavorables comme des informations utiles. Une baisse de score après fine-tuning peut révéler un problème de réglage, une distribution d'apprentissage trop étroite, un objectif mal aligné ou simplement une base généraliste déjà très efficace. De même, une légère hausse de F1 obtenue au prix d'un calcul cinquante fois plus lent peut être scientifiquement intéressante tout en restant peu attractive pour certains usages industriels.
+
+\subsection{Contributions effectives}
+Les contributions de ce travail sont de quatre ordres. \textbf{Premièrement}, nous avons défini un banc d'essai de segmentation guidée par annotation COCO, comprenant une comparaison appariée et la mesure de l'IoU et de Dice. \textbf{Deuxièmement}, nous avons construit une étude de robustesse à dix conditions par instance, en conservant les mêmes objets et la même représentation d'image. \textbf{Troisièmement}, nous avons reproduit une adaptation limitée du décodeur SAM et entraîné un segmentateur d'instances YOLO11n sur les images d'entraînement. \textbf{Enfin}, nous avons développé un ensemble de scripts, de tableaux, de visualisations et d'interfaces permettant de passer d'une observation ponctuelle à des résultats auditables.
+
+Ces contributions sont \emph{expérimentales} et \emph{logicielles}. Elles ne démontrent pas la construction d'une chaîne de tri robotisée, la reconnaissance de matériaux par analyse spectrale ni une fiabilité certifiée à un débit industriel. La séparation de ces niveaux de maturité est aussi une contribution à la rigueur du rapport.
+
+\subsection{Organisation du manuscrit}
+Le chapitre suivant présente les bases de segmentation, avant d'expliciter les modèles et le jeu de données. Les chapitres méthodologiques décrivent ensuite l'architecture et les métriques. Les résultats sont organisés en trois blocs : le cœur zero-shot, la robustesse des prompts, puis les extensions supervisées et automatiques. Les derniers chapitres discutent l'interprétation statistique, le coût matériel, les risques de validité et les possibilités de déploiement. Des annexes rassemblent les planches visuelles, les commandes de reproduction, les définitions métriques et les étapes de finalisation du produit.
+
+\begin{keyfinding}
+\textbf{Idée directrice :} RecycleVision n'est pas une compétition de chiffres hétérogènes. C'est une étude sur le degré d'information qu'un modèle reçoit, la nature de la tâche qu'il résout et le coût réel de son utilisation.
+\end{keyfinding}
+
+
+\section{Principes de vision par ordinateur et segmentation}
+\subsection{Représentation numérique d'une scène}
+Une image RGB de largeur $W$ et de hauteur $H$ est représentée par un tenseur $I\in\mathbb{R}^{H\times W\times3}$. Chaque position spatiale décrit trois intensités lumineuses. Les informations significatives n'existent pas dans un pixel isolé : elles apparaissent dans les variations locales, les structures répétées, les discontinuités et les relations entre régions. Pour segmenter un emballage, un algorithme doit s'appuyer sur ces régularités afin de distinguer l'objet du fond et des autres objets visibles.
+
+Le convoyeur de PackWISE est un exemple particulièrement instructif. Son fond généralement sombre favorise certaines séparations par contraste, mais de nombreux emballages ont des surfaces transparentes, réfléchissantes ou partiellement sombres. Les reflets sont parfois plus saillants que les contours. Certains objets sont pliés et fragmentés ; d'autres se recouvrent. Un bon résultat sur une bouteille isolée ne préjuge donc pas d'un résultat équivalent sur un ensemble de films souples superposés.
+
+\subsection{Classification, localisation et segmentation}
+La \emph{classification} assigne une étiquette à une image ou à une région ; la \emph{détection} estime une boîte de localisation ; la \emph{segmentation sémantique} affecte une catégorie à chaque pixel ; la \emph{segmentation d'instances} distingue individuellement plusieurs objets de la même catégorie. C'est ce dernier niveau qui nous intéresse principalement dans la chaîne automatique, puisqu'une installation peut contenir simultanément dix objets appartenant à la classe générique \texttt{waste}.
+
+La distinction entre segmentation sémantique et segmentation d'instances est déterminante. Deux boîtes de conserve côte à côte peuvent former une seule région de classe « déchet métallique » dans une carte sémantique, alors qu'un système de manipulation doit idéalement conserver leur identité séparée. Dans PackWISE, les annotations COCO enregistrent des instances individuelles. Pour l'expérience guidée, l'identité de l'objet est fournie par son identifiant d'annotation ; pour l'expérience automatique, le modèle doit générer lui-même un ensemble de prédictions candidates.
+
+\subsection{Masques binaires et mesures de superposition}
+Un masque binaire est une fonction $M:\{1,\ldots,H\}\times\{1,\ldots,W\}\rightarrow\{0,1\}$. La valeur $1$ désigne l'appartenance à la région visible de l'objet, et $0$ désigne le reste de l'image. Le calcul d'une aire en pixels est simplement $|M|=\sum_{x,y}M(x,y)$. Ce nombre ne donne pas automatiquement une aire physique : sans calibration de la caméra et sans connaissance du plan de projection, il reste exprimé en pixels.
+
+Pour deux masques $P$ et $G$ (prédiction et vérité terrain), l'intersection décrit les pixels communs, tandis que l'union décrit les pixels présents dans au moins un masque. On peut alors définir :
+\begin{equation}\operatorname{IoU}(P,G)=\frac{|P\cap G|}{|P\cup G|},\qquad \operatorname{Dice}(P,G)=\frac{2|P\cap G|}{|P|+|G|}.\end{equation}
+Les deux scores sont compris entre 0 et 1, sous les conventions habituelles pour les cas vides. L'IoU pénalise les faux positifs et les faux négatifs ; Dice donne une autre expression de l'overlap. Les scores reportés dans ce travail proviennent de masques ramenés à un système de coordonnées comparable avec les annotations. Une interpolation bilinéaire appliquée directement à un masque binaire sans précaution peut créer des contours artificiels ; les conversions géométriques doivent donc conserver les étiquettes discrètes.
+
+\subsection{Problèmes propres aux objets de déchets}
+\subsubsection{Occlusion et imbrication}
+Deux objets peuvent avoir des boîtes presque identiques tout en possédant des masques très différents. Un papier posé sur une bouteille peut masquer la majorité de la bouteille. L'annotation décrit alors la partie visible suivant les conventions du jeu de données, pas nécessairement la silhouette complète de l'objet dans l'espace. Une segmentation visuellement plausible peut donc recevoir une IoU faible si elle ne suit pas les mêmes conventions de visibilité que la vérité terrain.
+
+\subsubsection{Petites régions et texture fine}
+À 4096 pixels de côté, un déchet de quelques dizaines de pixels peut être discernable ; après réduction à 1024 ou 640 pixels, la même région peut devenir minuscule. Les détails fins, anses, languettes et films très allongés sont sensibles à la résolution. Les objets proches du bord posent aussi des difficultés : une transformation ou une boîte perturbée peut couper la portion significative du masque.
+
+\subsubsection{Transparence et contraste}
+Une matière translucide laisse apparaître le fond et les objets sous-jacents. Les algorithmes fondés sur des distributions de couleurs comme GrabCut peuvent se trouver en difficulté. Les modèles appris peuvent utiliser davantage de contexte géométrique, sans être immunisés contre toutes les ambiguïtés. Le chapitre de résultats montre des catégories pour lesquelles les écarts entre SAM et GrabCut sont importants, mais une catégorie moyenne élevée ne dispense jamais d'inspecter les exemples individuels.
+
+\subsection{La place d'un modèle de fondation}
+Un modèle de fondation réutilise une représentation visuelle apprise sur un vaste corpus, puis répond à une tâche par conditionnement plutôt que par réentraînement systématique. SAM illustre cette idée en exploitant des prompts spatiaux. Le modèle ne comprend pas nécessairement la fonction industrielle d'un objet ni sa catégorie matière : il prédit une région qui correspond à l'objet indiqué. Cette différence entre \emph{capacité de segmentation} et \emph{reconnaissance sémantique} justifie d'introduire, séparément, un détecteur spécialisé lorsqu'on souhaite que le système opère automatiquement.
+
+\begin{methodnote}
+\textbf{Exemple concret :} une photographie peut contenir trois sachets souples. SAM avec une boîte fournie par COCO segmente le sachet ciblé ; YOLO doit d'abord proposer des régions correspondant aux sachets. Comparer directement la seule IoU de SAM aux faux négatifs de YOLO reviendrait à mesurer deux tâches différentes.
+\end{methodnote}
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+La définition de la tâche, du prompt et de l'instance est donc préalable à toute comparaison. Le chapitre~\ref{ch:methodes} formalise les modèles, les conditions de guidage et les métriques qui permettront de séparer qualité du masque et localisation de l'objet.

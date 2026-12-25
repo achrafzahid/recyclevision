@@ -1,0 +1,112 @@
+\chapter{Protocoles de reproduction et configuration}
+\section{Arborescence de travail}
+La structure suivante donne une vue opérationnelle du dépôt. Elle n'impose pas une localisation unique des données : un lien symbolique vers l'archive PackWISE est acceptable et évite la duplication de grandes images. Les poids des modèles sont conservés hors de l'historique Git public.
+\begin{lstlisting}[language={}]
+recyclevision/
+  app/                     # Interface Streamlit
+  src/recyclevision/       # Package Python installe
+    data/                   # Decodeur COCO et chargement
+    segmentation/           # SAM, GrabCut, seuils
+    evaluation/             # IoU, Dice, matching
+  scripts/                 # CLI d'entrainement et d'evaluation
+  data/packwise/           # train/ val/ test/ et *.json
+  checkpoints/             # Poids officiels SAM
+  runs/segment/            # Entrainements YOLO
+  results/                 # CSV, JSON, panneaux et courbes
+  docs/                    # Methodologie et guide utilisateur
+  notebooks/               # Exploration et diagnostics
+  tests/                   # Tests unitaires
+\end{lstlisting}
+
+\section{Vérification de l'environnement}
+La première étape de reproduction consiste à installer les dépendances du package dans un environnement isolé et à vérifier que les modèles peuvent être chargés. Le checkpoint SAM ne doit pas être confondu avec le package Python \texttt{segment\_anything} : installer le code ne télécharge pas automatiquement les poids. Le modèle YOLO peut être obtenu auprès du fournisseur puis stocké à l'emplacement indiqué par les journaux.
+
+\begin{lstlisting}[language=bash]
+cd recyclevision
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[app,dev,notebooks,coco]"
+pip install ultralytics
+python -c "import torch; print(torch.cuda.is_available())"
+python -m pytest -q
+python scripts/inspect_dataset.py --root data/packwise
+\end{lstlisting}
+
+Pour une exécution identique, il faut enregistrer les versions de Python, PyTorch, CUDA, Ultralytics et OpenCV. Les journaux fournis mentionnent notamment Python 3.12, Ultralytics 8.4.250, et une configuration PyTorch CUDA sur une RTX 4060 Laptop GPU. Ces informations peuvent devenir une annexe de reproductibilité plus détaillée grâce à un fichier \texttt{pip freeze} généré sur la machine d'expérimentation.
+
+\section{Benchmark guidé}\begin{lstlisting}[language=bash]
+python scripts/batch_packwise_val.py \
+  --data-root data/packwise \
+  --split val \
+  --checkpoint checkpoints/sam_vit_b_01ec64.pth \
+  --device cuda \
+  --max-images 0 \
+  --max-objects 3 \
+  --max-side 1024 \
+  --min-area 64 \
+  --seed 42 \
+  --output results/packwise_validation_full
+\end{lstlisting}
+
+La commande ci-dessus est documentée à partir des scripts et paramètres effectivement utilisés. Elle sert à contrôler les résultats sous réserve de disposer de la même version du code et des mêmes paramètres implicites. L'analyse associée lit le CSV produit et calcule le résumé par objet ou par image.
+
+\begin{lstlisting}[language=bash]
+python scripts/analyze_packwise_results.py \
+  --input results/packwise_validation_full/results.csv \
+  --output results/packwise_validation_full/analysis
+\end{lstlisting}
+
+La même approche sur \texttt{test} fournit les chiffres guidés de la table \ref{tab:guidedmain}. L'expérience zéro-shot est conduite sans optimizer et sans modification des poids SAM.
+
+\section{Robustesse des boîtes}\begin{lstlisting}[language=bash]
+python scripts/robustness_packwise.py \
+  --data-root data/packwise --split val \
+  --checkpoint checkpoints/sam_vit_b_01ec64.pth \
+  --device cuda --max-images 0 --max-objects 3 \
+  --max-side 1024 --seed 42 \
+  --percentages 5 10 20 \
+  --output results/packwise_robustness_full
+\end{lstlisting}
+
+Les dix conditions doivent comporter une même référence sans perturbation. Pour la reproductibilité, la géométrie de chaque perturbation doit être calculée à partir des dimensions initiales et non à partir de la boîte obtenue au niveau précédent. Une dérive accumulative changerait la signification du pourcentage et rendrait la courbe difficilement interprétable.
+
+\section{Fine-tuning du décodeur SAM}\begin{lstlisting}[language=bash]
+python scripts/train_sam_decoder.py \
+  --data-root data/packwise \
+  --checkpoint checkpoints/sam_vit_b_01ec64.pth \
+  --device cuda --epochs 3 --lr 1e-5 \
+  --max-train-images 0 --max-val-images 0 \
+  --max-train-objects 3 --max-val-objects 3 \
+  --max-side 1024 --min-area 64 --seed 42 \
+  --output results/sam_finetune
+\end{lstlisting}
+
+La validation doit sélectionner le meilleur checkpoint. Les résultats du rapport correspondent à l'époque 1. Le contrôle \texttt{coverage.json} mentionne 241 objets appariés sur 241, sans paires manquantes. La comparaison de moyenne n'est considérée valide que si chaque annotation utilisée pour le SAM original possède une prédiction du décodeur adapté sous le même identifiant.
+
+\section{Entraînement YOLO et localisation du checkpoint}\begin{lstlisting}[language=bash]
+python scripts/export_packwise_yolo.py \
+  --data-root data/packwise --output data/packwise_yolo
+python scripts/train_yolo_seg.py \
+  --data data/packwise_yolo/dataset.yaml \
+  --weights yolo11n-seg.pt --device 0 \
+  --epochs 40 --batch 4 --imgsz 640
+\end{lstlisting}
+
+Dans l'exécution communiquée, le modèle choisi est sauvegardé dans \nolinkurl{runs/segment/results/yolo_training/packwise_nano/weights/best.pt}. Ce chemin doit être conservé tel qu'il apparaît dans le journal de l'outil. Une erreur initiale de chemin dans les commandes d'évaluation automatique a été corrigée en pointant vers ce répertoire ; l'erreur n'indique pas un défaut de qualité du modèle lui-même.
+
+\section{Évaluation automatique test post-hoc}\begin{lstlisting}[language=bash]
+bash scripts/run_automatic_test.sh
+# Sorties principales :
+# results/automatic_test_yolo_coco/summary.json
+# results/automatic_test_trained_and_hybrid/summary.json
+# results/automatic_test_comparison.csv
+\end{lstlisting}
+
+Les trois modèles doivent partager le split, la taille d'entrée du détecteur, la confiance de 0,25 et le seuil d'appariement d'IoU de 0,5. La série représentant les poids YOLO COCO d'origine doit être nommée \texttt{YOLO\_COCO\_pretrained} : une version du script l'étiquetait à tort \texttt{YOLO\_trained} quelle que soit la provenance du checkpoint. Cette erreur de label est corrigée dans les tableaux finaux du manuscrit.
+
+\section{Contrôles du pipeline avant présentation}
+Avant la remise, vérifier l'absence de fuite de données entre expériences, le chargement des checkpoints, la taille exacte des masques, l'ouverture de toutes les images du dashboard et la présence des figures exportées. Un script de \emph{release audit} a déjà confirmé les composants obligatoires de l'application ; il reste nécessaire de vérifier l'expérience utilisateur de bout en bout sur la machine finale. Les commandes peuvent être inscrites dans un fichier \texttt{Makefile} pour réduire les erreurs de reproduction.
+
+\begin{keyfinding}
+\textbf{Reproduction honnête :} le manuscrit décrit des commandes et des paramètres dont l'exécution a été communiquée ; il ne prétend pas que les grandes campagnes d'entraînement ont été rejouées dans l'environnement de composition de ce rapport. Les chiffres sont reproduits à partir des résultats fournis.
+\end{keyfinding}

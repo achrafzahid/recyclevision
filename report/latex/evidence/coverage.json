@@ -1,0 +1,6 @@
+{
+  "reference_pairs": 241,
+  "evaluated_pairs": 241,
+  "missing_pairs": [],
+  "note": "Never compute paired gains unless reference pairs match."
+}

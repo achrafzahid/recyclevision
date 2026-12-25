@@ -1,0 +1,24 @@
+{
+  "dataset_split": [
+    "val"
+  ],
+  "raw_method_counts": {
+    "GrabCut": 241,
+    "SAM": 241
+  },
+  "paired_objects": 241,
+  "paired_images": 84,
+  "sam_mean_iou": 0.9091,
+  "grabcut_mean_iou": 0.74657,
+  "mean_paired_iou_delta_sam_minus_grabcut": 0.16253,
+  "mean_delta_image_cluster_bootstrap_95pct_ci": [
+    0.12777,
+    0.19697
+  ],
+  "sam_better_objects": 217,
+  "grabcut_better_objects": 24,
+  "ties": 0,
+  "median_sam_decode_ms_per_box": 4.51,
+  "median_grabcut_ms_per_box": 998.68,
+  "interpretation": "Oracle/reference bounding boxes guide both methods; no autonomous detection. SAM image encoding is separate from per-object decoding. Object sizes use resized images; filtered-out annotations are not represented. Uncertainty interval uses cluster resampling by image."
+}

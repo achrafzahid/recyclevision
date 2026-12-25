@@ -1,0 +1,38 @@
+\chapter{Atlas des planches expérimentales}
+\section{Vérification de l'archive PackWISE}
+\RVfig[0.83]{packwise_folder.png}{Capture de la structure du répertoire PackWISE v2 fournie lors de la mise en place de l'environnement. Les annotations et images sont chargées depuis le sous-répertoire \texttt{data/}.}{fig:folder}
+\section{Objet et statut des planches}
+Cette annexe conserve les mosaïques originales communiquées durant le développement. Les \texttt{val\_batch*} illustrent les annotations et sorties de la validation YOLO, tandis que les \texttt{train\_batch*} illustrent le déroulement de l'entraînement avec ses augmentations éventuelles. Ces images sont utiles pour l'audit visuel et la présentation du portfolio, mais ne sont pas des tableaux de métriques. Les barres et les superpositions bleues proviennent des outils de visualisation YOLO ; leur couleur ne porte aucune information matérielle.
+
+\section{Comparaison avec la référence : validation batch 0}
+\RVfig[0.88]{val_batch0_labels.jpg}{Planche originale d'annotations de validation, batch 0. Elle sert de référence visuelle aux prédictions de la figure suivante.}{fig:galleryval0gt}
+\RVfig[0.88]{val_batch0_pred.jpg}{Prédictions YOLO sur les scènes du batch 0. Comparer les zones de chevauchement et les objets de faible taille à la vérité terrain.}{fig:galleryval0pred}
+\clearpage
+\section{Comparaison avec la référence : validation batch 1}
+\RVfig[0.88]{val_batch1_labels.jpg}{Planche originale d'annotations de validation, batch 1. Plusieurs régions sont denses ou partiellement occupées.}{fig:galleryval1gt}
+\RVfig[0.88]{val_batch1_pred.jpg}{Prédictions sur le batch 1. Les étiquettes peuvent se chevaucher ; une étude d'erreur exige des recadrages par instance.}{fig:galleryval1pred}
+\clearpage
+\section{Comparaison avec la référence : validation batch 2}
+\RVfig[0.88]{val_batch2_labels.jpg}{Planche originale d'annotations de validation, batch 2.}{fig:galleryval2gt}
+\RVfig[0.88]{val_batch2_pred.jpg}{Prédictions sur le batch 2. Les scores affichés sont des confiances du détecteur, et non des IoU calculées.}{fig:galleryval2pred}
+\clearpage
+\section{Planches d'entraînement de début de campagne}
+Les trois premières planches montrent le mélange de configurations d'objets et la distribution des tailles. Ces images servent à contrôler visuellement que les entrées ne sont pas vides et que les labels correspondent à la classe unique. Les fonds gris visibles dans certaines planches correspondent à des zones de présentation ou de transformation géométrique ; ils ne signifient pas qu'un modèle a prédit une région « grise » particulière.
+\RVfig[0.86]{train_batch0.jpg}{Échantillons d'entraînement, batch 0.}{fig:train0}
+\RVfig[0.86]{train_batch1.jpg}{Échantillons d'entraînement, batch 1.}{fig:train1}
+\RVfig[0.86]{train_batch2.jpg}{Échantillons d'entraînement, batch 2.}{fig:train2}
+\clearpage
+\section{Planches d'entraînement tardives}
+Les dernières planches enregistrées permettent de vérifier la cohérence des objets utilisés près de la fin de l'entraînement. Les masques sont des étiquettes ou superpositions de contrôle, pas un nouveau jeu de test. On remarque toujours une variété de densités, de formes et de positions, y compris des images partiellement vides. La variété au sein d'un même convoyeur ne remplace pas une validation inter-site.
+\RVfig[0.86]{train_batch3090.jpg}{Échantillons d'entraînement tardifs, batch 3090.}{fig:train3090}
+\RVfig[0.86]{train_batch3091.jpg}{Échantillons d'entraînement tardifs, batch 3091.}{fig:train3091}
+\RVfig[0.86]{train_batch3092.jpg}{Échantillons d'entraînement tardifs, batch 3092.}{fig:train3092}
+\clearpage
+\section{Figures quantitatives originales conservées}
+Les graphiques suivants sont les sorties graphiques originales partagées à l'issue des expériences, parfois remplacées dans le corps du manuscrit par une visualisation de synthèse homogénéisée. Les inclure ici permet au lecteur de vérifier que les conclusions du rapport dérivent de résultats déjà générés et pas uniquement de graphiques redessinés a posteriori.
+\RVfig[0.82]{mean_iou.png}{Graphique initial de l'IoU moyenne sur PackWISE test : SAM et GrabCut avec boîtes de référence.}{fig:originaltest}
+\RVfig[0.82]{mean_iou_by_category.png}{Graphique original des IoU par catégorie et effectifs de validation.}{fig:originalcat}
+\RVfig[0.83]{paired_iou_scatter.png}{Nuage de points original des 241 comparaisons appariées.}{fig:originalscatter}
+\RVfig[0.81]{robustness_curve.png}{Courbes originales de robustesse aux perturbations des boîtes.}{fig:originalrob}
+\section{Étude critique de la galerie}
+Les mosaïques compressent de grandes images en vignettes. Elles sont efficaces pour présenter plusieurs exemples, mais mauvaises pour identifier un contour de quelques pixels. Un lecteur peut considérer la segmentation « propre » alors qu'une limite locale diverge du masque de référence. Les figures quantitatives et les CSV restent donc prioritaires pour établir les résultats. Pour une démonstration publique, chaque image devrait pouvoir être ouverte en grand, avec sélection d'un identifiant d'instance et contrôle de l'opacité du masque.

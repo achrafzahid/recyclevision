@@ -1,0 +1,25 @@
+\chapter{Feuille de route de publication et perspectives vérifiables}
+\section{Version portfolio : critères de livraison}
+Une version démontrable de RecycleVision doit ouvrir sans configuration implicite surprenante, afficher au moins un échantillon réel autorisé, charger un modèle depuis un emplacement configurable et récupérer les résultats de benchmark sans nécessité de recalculer des centaines d'inférences à chaque ouverture de page. L'interface devrait proposer trois zones principales : segmentation guidée, segmentation automatique et analyse expérimentale. Les menus doivent éviter de présenter un modèle spécialisé comme « zero-shot ».
+
+Le dépôt GitHub doit exposer une description concise du problème, la provenance du corpus, le protocole d'installation, une architecture, une photographie de la démo, des métriques correctement étiquetées et une section de limitations. Les liens vers les poids doivent être accompagnés des licences applicables. Les figures utilisées dans ce rapport peuvent enrichir le README, mais elles doivent rester accompagnées du split, du nombre d'objets et du type de métrique.
+
+\section{Version académique : critères de lecture}
+Le rapport destiné au professeur doit permettre de lire les résultats principaux sans étudier les extensions. Les chapitres sur le modèle de fondation, GrabCut, le protocole guidé et l'étude de robustesse forment donc la réponse autonome au sujet. Une dizaine de figures bien choisies suffit à établir le comparatif visuel ; les planches longues restent en annexe. Les extensions supervisées montrent une capacité de recherche supplémentaire, mais ne changent pas la signification de l'objectif initial « sans réentraînement ».
+
+La soutenance peut suivre une progression en huit temps : problème industriel, nature des masques, SAM, référence classique, protocole équitable, résultats quantitatifs, limitations, et extensions. La démo doit idéalement ouvrir un exemple fixe déjà vérifié, avant d'autoriser un choix libre d'image. Cette stratégie réduit le risque de perdre du temps de présentation à déboguer une dépendance GPU ou un chemin de fichier.
+
+\section{Sélection de futurs travaux à forte valeur}
+\begin{enumerate}[label=\textbf{P\arabic*.},leftmargin=14mm]
+\item \textbf{Généralisation externe :} appliquer SAM original à un petit corpus de déchets issu d'une autre installation ou d'un jeu annoté différent, en fixant les prompts avant évaluation.
+\item \textbf{Audit de conversion :} comparer pixel à pixel les masques COCO et les polygones YOLO reconstruits ; mesurer le nombre d'instances disjointes tronquées.
+\item \textbf{Raffinage conditionnel :} construire sur validation une règle qui appelle SAM seulement lorsqu'un indice de difficulté le justifie ; comparer le F1 et la latence globale à un YOLO sans raffinement.
+\item \textbf{Indépendance temporelle :} regrouper les captures par séquence ou session et refaire une séparation entraînement/validation/test sans proximité de trames.
+\item \textbf{Déploiement contrôlé :} mesurer des distributions de latence complètes, mémoire GPU, débit soutenu et temps de démarrage, avec une caméra et une charge représentatives.
+\item \textbf{Étiquetage matériau :} ajouter une classification fine, avec une métrique de classe distincte de la segmentation d'instances.
+\end{enumerate}
+
+Ces étapes sont classées selon leur contribution potentielle à la qualité de preuve et à la pertinence d'un système de tri. Le premier travail prioritaire est la généralisation externe : c'est la faiblesse la plus directe d'une étude essentiellement concentrée sur un même domaine d'acquisition.
+
+\section{Conclusion de l'annexe}
+RecycleVision dispose désormais d'une chaîne d'expériences substantielle : comparaison non entraînée et classique, mesure de robustesse, adaptation du décodeur, entraînement d'un détecteur/segmenteur compact et évaluation d'un hybride. Le travail restant n'est pas d'ajouter un grand nombre de modèles, mais de consolider la reproductibilité, d'affiner la lecture des échecs et de choisir une trajectoire de déploiement argumentée. C'est cette démarche, plus que la quantité de code, qui permet au projet d'être à la fois crédible académiquement et intéressant pour un portfolio professionnel.

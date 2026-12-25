@@ -1,0 +1,94 @@
+\chapter{Reproductibilité, limites et conclusion générale}
+
+\label{ch:conclusion}
+
+
+Cette synthèse regroupe les conditions qui rendent les résultats interprétables et reproductibles, les limites qui en restreignent la portée, et les décisions techniques qu'ils permettent de justifier. Elle se termine par une réponse organisée aux questions de recherche, puis par des perspectives dont la valeur pourrait être vérifiée lors d'une étude ultérieure. Les résultats ne sont pas présentés comme une certification industrielle.
+
+
+\section{Audit logiciel, traçabilité et menaces à la validité}
+\subsection{Audit de fin de projet}
+Un rapport académique n'est crédible que si les figures peuvent être reliées à des scripts et à des données clairement identifiables. La commande \texttt{release\_audit.py} a été exécutée avec vérification des checkpoints. Les contrôles obligatoires ont tous été annoncés comme réussis : annotations train/validation/test, poids SAM, code zero-shot, comparaisons guidées, robustesse, preuves de fine-tuning, modèle YOLO entraîné, évaluation automatique de validation, application interactive et structure d'installation.
+
+Au moment de cet audit, deux éléments optionnels manquaient encore : les fichiers de test automatique et le tableau de bord de résultats distinct \texttt{app/recyclevision\_results\_dashboard.py}. Le test automatique a ensuite été exécuté avec succès et les résumés correspondants ont été fournis. Le dashboard d'analyse n'est pas établi comme présent par l'audit ; cela ne remet pas en cause l'existence d'une autre application interactive, mais constitue une tâche de packaging à vérifier avant publication.
+
+\subsection{État des expériences et traçabilité}
+Une expérience reproductible nécessite un identifiant de configuration, la source des poids, le split, la sélection d'objets, la résolution, le dispositif de calcul et les étapes de prétraitement. Les scripts du projet enregistrent plusieurs de ces informations dans les fichiers \texttt{summary.json}, \texttt{results.csv} et \texttt{coverage.json}. L'évaluation du décodeur adapté a établi une couverture de 241/241 paires de référence, sans manquants ; cela valide la comparaison appariée sous les mêmes identifiants de segmentation.
+
+Les journaux de formation YOLO précisent la variante de modèle, le nombre d'époques, le batch et la taille des images. Les fichiers de poids existent dans un répertoire de runs sous \nolinkurl{runs/segment/results/yolo_training/...}, et non sous un chemin fictif dans \texttt{results/yolo\_training}. Cette correction de chemin est documentée parce qu'un mauvais nom de checkpoint a auparavant causé un \texttt{FileNotFoundError} lors de l'évaluation automatique. Les erreurs d'intégration font partie de l'histoire pratique d'un système reproductible et doivent être résolues sans masquer leurs causes.
+
+\subsection{Menaces à la validité interne}
+Le filtre de trois objets par image dans le protocole guidé crée une population restreinte, dont le profil peut différer des 990 ou 1054 instances complètes. Les boîtes oracle offrent des conditions favorables à SAM et GrabCut. Les paramètres de GrabCut, les opérations de redimensionnement et la manière de choisir les masques candidats SAM influencent le résultat. Des conversions géométriques imparfaites pourraient introduire un biais, d'où l'importance des tests de coordonnées et de dimensions.
+
+Le fine-tuning du décodeur a été effectué avec seulement trois époques et une configuration donnée. Il ne représente pas une recherche exhaustive de l'optimum d'adaptation. La conversion COCO vers YOLO peut altérer des régions disjointes ou les trous, et il reste nécessaire d'en mesurer l'incidence. Enfin, l'usage de plusieurs images d'un même flux peut créer une corrélation entre échantillons qui affecte les intervalles statistiques si elle n'est pas correctement prise en compte.
+
+\subsection{Menaces à la validité externe}
+Le corpus est issu d'un environnement de convoyeur spécifique. Les modèles pourraient se comporter différemment devant des conditions de poussière, de lumière, de vitesse ou de caméra nouvelles. La similarité temporelle entre frames doit être auditée pour assurer l'indépendance des splits. Aucun benchmark zéro-shot sur un second jeu de données de déchets n'a encore été partagé et vérifié dans cette étude. Il serait donc excessif de qualifier le système de « universellement robuste » en dehors des catégories et apparences observées.
+
+Un véritable essai externe devrait conserver les poids SAM inchangés, définir à l'avance les prompts et les métriques, puis appliquer le protocole à un ensemble d'images issu d'une autre acquisition. Pour la voie automatique, il serait pertinent de distinguer transfert sans adaptation et adaptation à quelques exemples, toujours avec une séparation stricte des sources de données. Le corpus TACO pourrait constituer un point de départ, sous réserve des droits de réutilisation des images et des annotations.
+
+\subsection{Vérification humaine des visualisations}
+Les fichiers \texttt{val\_batch*} sont adaptés à la surveillance de l'entraînement, mais comportent des centaines de labels se chevauchant dans certains cadres. Une visualisation finale destinée au professeur doit privilégier des recadrages annotés et des légendes explicites. Dans la présente version, les figures originales partagées sont conservées en annexe et les analyses agrégées sont représentées par des figures plus lisibles. Les légendes évitent d'imputer une erreur spécifique à une catégorie sans lien direct avec la vérité terrain.
+
+Les couleurs et les opacités doivent être fixes entre comparaisons. L'image originale ne doit pas être remplacée par une image synthétique ou une illustration commerciale présentée comme une prédiction. Tous les graphiques numériques inclus dans ce document proviennent des métriques fournies ou sont des visualisations reproductibles de celles-ci, sans fabrication de résultats d'entraînement supplémentaires.
+
+\subsection{Publication du dépôt et hygiène des artefacts}
+Le GitHub public devrait contenir un README anglais, un protocole de reproduction, les scripts et petits exemples dont les droits permettent le partage, ainsi que les principaux tableaux et images du rapport. Les checkpoints lourds doivent être publiés dans un dépôt de modèles ou sous forme de liens et d'empreintes. Les fichiers de données PackWISE restent associés à leur source Fraunhofer et à leur licence ; ne pas les republier sans vérifier les conditions exactes.
+
+Un fichier \texttt{requirements} ou une configuration de gestion de dépendances doit enregistrer les bibliothèques compatibles. Un test de lancement de la démo, sans téléchargement implicite massif, devrait être fourni. La commande de benchmark doit produire des sorties sous un nouveau répertoire plutôt qu'écraser les résultats historiques. Les figures doivent être traçables à une version précise des CSV et à un script de construction.
+
+\subsection{Conformité à la consigne initiale}
+La présence des extensions supervisées ne doit pas masquer les exigences professorales : segmentation \emph{zero-shot} sans réentraînement, comparaison à un algorithme classique, visualisations et limites. Les chapitres consacrés à SAM original, GrabCut et à la robustesse constituent donc un ensemble autonome. Les expériences YOLO et fine-tuning apportent une valeur ajoutée de recherche et de portfolio, mais sont décrites comme telles, sans remplacer les résultats attendus.
+
+\begin{keyfinding}
+\textbf{Critère de remise :} les chiffres doivent être accompagnés du protocole qui les produit. Une bonne note scientifique demande moins une quantité maximale de modèles qu'une séparation explicite des hypothèses, des données, des mesures et des limitations.
+\end{keyfinding}
+
+
+\section{Synthèse des contributions et travaux futurs}
+\subsection{Réponse à la problématique principale}
+Nous avons étudié la capacité du modèle SAM ViT-B à fournir des masques d'objets de déchets d'emballages sans réentraînement spécifique à PackWISE v2. En lui fournissant exactement la même boîte de référence qu'à GrabCut, le modèle de fondation atteint une IoU moyenne de 0,9091 sur validation, contre 0,7466 pour la méthode classique. Le résultat se maintient au sein du sous-ensemble de test guidé, avec 0,9056 contre 0,7458. Il répond clairement à la question académique : le modèle zero-shot constitue une base de segmentation d'objets puissante dans les conditions évaluées.
+
+Nous ne confondons toutefois pas cette précision avec une reconnaissance de matières ou une localisation autonome. Les boîtes proviennent des annotations COCO et ne seraient pas disponibles à l'arrivée d'une nouvelle image industrielle. La performance reflète donc avant tout la qualité de la frontière après désignation de l'instance. Cette précision est une force lorsqu'on souhaite automatiser l'annotation ou assister un opérateur, mais elle ne remplace pas un système complet de perception.
+
+\subsection{Ce que les limites observées nous apprennent}
+L'étude de robustesse montre que l'introduction d'une erreur dans la boîte peut dégrader très fortement la performance. Une réduction de 20\% de chaque côté provoque une chute d'IoU moyenne jusqu'à 0,3407 ; une translation équivalente conduit à 0,5579 ; un agrandissement reste beaucoup moins destructeur avec 0,8494. Ces résultats apportent une limite technique concrète et mesurée au modèle zero-shot : la qualité du prompt est une composante essentielle de la qualité finale du masque.
+
+L'adaptation supervisée du seul décodeur SAM, menée sur les données de formation PackWISE, n'a pas amélioré la moyenne de validation. Le meilleur checkpoint produit 0,8843 d'IoU contre 0,9091 pour les poids originaux. Il existe néanmoins des gains locaux sur des instances initialement très difficiles. Cette observation invite à questionner les mécanismes d'optimisation plutôt qu'à considérer la spécialisation comme une étape automatiquement bénéfique.
+
+\subsection{Résultats des extensions automatiques}
+L'entraînement d'un petit modèle YOLO11n-seg sur les images PackWISE change profondément la qualité de la découverte d'objets. Sur validation, son F1 d'instances au seuil d'IoU masque 0,5 atteint 0,7731, alors que le checkpoint COCO non adapté n'atteint que 0,1061 dans le même protocole. La chaîne YOLO$\rightarrow$SAM améliore légèrement la valeur jusqu'à 0,7783, mais le temps médian par image passe d'environ 9 ms à 481 ms. Les tendances demeurent similaires dans les évaluations test post-hoc : 0,7821 pour YOLO spécialisé, 0,7889 pour l'hybride.
+
+Le projet met ainsi en évidence une complémentarité entre deux capacités : le modèle de fondation sait souvent tracer de très bonnes frontières lorsqu'une instance lui est indiquée ; le modèle spécialisé apprend à proposer lui-même les instances du domaine. Les combiner peut améliorer le résultat, mais la décision d'intégrer ce raffinement dépend du budget de calcul et du bénéfice marginal attendu.
+
+\subsection{Recommandations de recherche}
+Trois directions ressortent des expériences. La première est de tester SAM zero-shot sur une acquisition réellement différente, afin de mesurer la généralisation au-delà d'un seul convoyeur et de limiter la corrélation possible entre frames. La seconde est d'auditer la conversion de labels YOLO et les conditions de fine-tuning du décodeur SAM avant de conclure sur le potentiel ultime de l'adaptation. La troisième est de développer une politique \emph{sélective} de raffinage : utiliser YOLO pour la majorité des objets et appliquer SAM uniquement aux cas identifiés comme difficiles, avec une métrique de coût de bout en bout et un ensemble de test indépendant.
+
+\subsection{Valeur académique et professionnelle du projet}
+RecycleVision va au-delà d'une simple démonstration de segmentation. Le projet traite des données réelles, compare méthodes classiques et modèles de fondation, conserve des benchmarks appariés, étudie la robustesse des prompts, adapte un modèle par apprentissage supervisé et teste un pipeline de perception automatique. Les conclusions sont nuancées : la méthode la plus précise en mode guidé n'est pas nécessairement la plus utile à haut débit, et un fine-tuning n'est pas nécessairement meilleur que les poids d'origine.
+
+La valeur professionnelle du travail réside aussi dans cette discipline : expliquer pourquoi un modèle marche, où il échoue, comment le mesurer et ce qu'il coûte réellement. Le présent manuscrit et la base de code fournissent un socle pour une démonstration, un portfolio de vision par ordinateur et de futures recherches appliquées à l'automatisation du tri.
+
+\begin{keyfinding}
+\textbf{Conclusion synthétique :} SAM zero-shot est une référence solide de qualité \emph{avec localisation connue} ; YOLO spécialisé est une solution efficace pour \emph{détecter et segmenter automatiquement} ; l'hybride améliore faiblement la qualité dans l'état actuel, mais coûte beaucoup plus cher. L'étude démontre des capacités expérimentales, pas un système industriel certifié.
+\end{keyfinding}
+
+
+\section{Matrice des affirmations et de leur niveau de preuve}
+\begin{table}[htbp]\centering\small
+\caption{Correspondance entre principales affirmations et preuves expérimentales}
+\begin{tabularx}{\linewidth}{p{41mm}p{35mm}X}\toprule
+Affirmation & Source empirique & Portée et restriction \\\midrule
+SAM dépasse GrabCut en mode guidé & 241 objets de validation, 247 de test & Même boîte de référence ; ne mesure pas la découverte d'objets.\\
+SAM dépend fortement du prompt & Dix conditions par instance, 241 instances & Perturbations synthétiques et non erreurs issues d'un détecteur réel.\\
+L'adaptation du décodeur ne suffit pas & Trois époques, 241 paires de validation & Conclusion limitée à la configuration entraînée, sans recherche exhaustive d'hyperparamètres.\\
+YOLO spécialisé améliore le rappel & 88 images de validation, 990 annotations & Apprentissage de la classe générique \texttt{waste}, protocole automatique.\\
+L'hybride a un gain modeste et un coût élevé & Validation et test post-hoc & Latences propres au matériel et à l'implémentation ; généralisation externe non démontrée.\\
+\bottomrule\end{tabularx}
+\label{tab:preuves}\end{table}
+
+Le tableau~\ref{tab:preuves} rappelle que chaque conclusion doit être rapportée à son protocole et à sa population. Ces distinctions sont particulièrement importantes dans un portfolio : la valeur du projet vient de la solidité des expériences autant que des valeurs numériques obtenues.
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+Le rapport distingue finalement deux réussites : l'évaluation académique d'une segmentation zero-shot, sans modification des poids de SAM, et l'exploration appliquée d'une solution automatique par adaptation supervisée. Les annexes conservent les figures originales, les commandes et les définitions qui permettent de vérifier les étapes décrites dans le corps du texte.

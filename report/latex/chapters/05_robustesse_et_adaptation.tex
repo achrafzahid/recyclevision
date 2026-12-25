@@ -1,0 +1,102 @@
+\chapter{Robustesse des prompts et adaptation supervisée de SAM}
+
+\label{ch:robustesse}
+
+
+La performance sur des boîtes parfaites constitue un point de départ, non une garantie d'emploi réel. Ce chapitre soumet le modèle préentraîné à des perturbations contrôlées de prompt, puis étudie si une adaptation supervisée limitée au décodeur peut améliorer son comportement. Ces deux expériences sont liées par une même question : comment la qualité dépend-elle de l'information fournie à SAM, qu'elle soit géométrique ou issue de l'apprentissage ?
+
+
+\section{Sensibilité aux erreurs de localisation}
+\subsection{Pourquoi perturber le prompt ?}
+La boîte issue des annotations COCO est une information privilégiée. Dans une application de tri réelle, elle serait produite par un détecteur automatique ou par un opérateur, et comporterait des erreurs. Or, les performances de segmentation ne dépendent pas seulement des poids du modèle : elles dépendent aussi de la précision du signal qui désigne l'objet. L'étude de robustesse répond ainsi à une objection importante contre l'évaluation utilisant exclusivement des boîtes parfaites.
+
+Pour une boîte initiale $B=(x_1,y_1,x_2,y_2)$, nous définissons $w=x_2-x_1$ et $h=y_2-y_1$. Un agrandissement de proportion $p$ modifie les quatre limites en $x_1-pw$, $y_1-ph$, $x_2+pw$ et $y_2+ph$. Une réduction inverse les signes. Une translation déplace le rectangle horizontalement et verticalement d'une fraction des dimensions, avec des signes déterminés par une graine reproductible. Les nouvelles limites sont bornées à l'image lorsque nécessaire.
+
+\subsection{Population et conditions}
+Le protocole comporte une référence sans perturbation et neuf variantes : agrandissement, réduction et déplacement à 5, 10 et 20\%. Ces dix conditions appliquées à 241 objets de 84 images ont produit \textbf{2410 prédictions de masques}. Les poids SAM sont restés identiques. La durée médiane de l'encodage d'une image a été relevée autour de 408,32 ms dans cette expérience. Cette mesure est distincte de chaque décodage associé aux boîtes perturbées.
+
+\RVfig[0.90]{robustness_curve.png}{Évolution de l'IoU moyenne de SAM sous agrandissement, réduction et translation des boîtes de référence. Résultats issus de 241 objets de validation.}{fig:robustcurve}
+\begin{table}[htbp]\centering\caption{IoU moyenne selon le type et l'amplitude de perturbation}\begin{tabular}{lrrrr}\toprule Mode & 0\% & 5\% & 10\% & 20\% \\\midrule
+Agrandissement & 0,9091 & 0,9018 & 0,8896 & 0,8494\\
+Translation & 0,9091 & 0,8968 & 0,8309 & 0,5579\\
+Réduction & 0,9091 & 0,8803 & 0,7072 & 0,3407\\
+\bottomrule\end{tabular}\label{tab:robust}\end{table}
+
+\subsection{Asymétrie des perturbations}
+Les résultats mettent en évidence une nette asymétrie. L'agrandissement de 20\% de chaque côté ne réduit l'IoU moyenne que de 0,05969 ; il ajoute du contexte autour de l'objet mais conserve sa localisation centrale. Une translation de 20\% réduit le score moyen de 0,35118, et une réduction de 20\% de chaque côté conduit à une baisse de 0,56836. Avec la réduction, seule une zone représentant 60\% de la largeur et 60\% de la hauteur de la boîte initiale reste disponible : la surface du rectangle tombe à 36\% de sa valeur initiale.
+
+Cette observation est cohérente avec un modèle qui a besoin de voir une fraction significative de l'objet pour identifier correctement la région ciblée. Lorsqu'un prompt trop étroit exclut des parties structurelles, le modèle peut privilégier une sous-région ou une entité différente. Toutefois, la courbe ne permet pas de connaître l'intention interne du réseau ni de prouver, sans inspection, que chaque échec est une confusion entre objets.
+
+\subsection{Analyse des effondrements individuels}
+Les résultats par objet montrent des situations extrêmes où une annotation parfaitement segmentée avec la boîte de référence devient presque inexistante ou incorrecte sous translation. Six cas de translation à 20\% ont été réexécutés et leurs IoU reproduites, notamment les paires image/annotation $210/2592$ et $452/5075$. Leur score initial est proche de 0,98--0,99, puis s'effondre vers zéro.
+
+La figure~\ref{fig:shiftcase} présente l'un de ces cas reconstitués à partir des résultats originaux (image 210, annotation 2592). La boîte de référence permet d'atteindre 0,9945 d'IoU ; une translation de 20\% de ses dimensions entraîne une IoU nulle dans cette exécution. La segmentation colorée issue du prompt modifié ne correspond plus à la région indiquée dans le masque COCO. Les scores ont été recalculés lors de l'inspection et correspondent aux valeurs enregistrées.
+
+\RVfixedfig[0.77]{failure_shift_210_2592.png}{Échec sous translation de la boîte (image 210, annotation 2592, catégorie plastic-bottle). Les quatre panneaux comparent la boîte, la vérité terrain, le masque obtenu avec le prompt initial et celui obtenu après translation de 20\%. Ce cas est sélectionné parmi les pires échecs : il n'illustre pas la moyenne de la population.}{fig:shiftcase}
+
+Une réduction de 20\% produit un autre type de perte d'information géométrique : sur l'image 210, annotation 2590, l'IoU passe de 0,9672 à 0,0467. La boîte réduite recouvre une portion plus restreinte de l'objet, et le masque résultant ne restitue plus la région annotée. Ce second exemple est présenté sur la figure~\ref{fig:shrinkcase}. Il faut rappeler que la réduction de 20\% est appliquée sur \emph{chaque côté} de la boîte, ce qui ne conserve que 36\% de l'aire initiale avant écrêtage.
+
+\RVfixedfig[0.77]{failure_shrink_210_2590.png}{Échec sous réduction de la boîte (image 210, annotation 2590, catégorie plastic-bottle). La prédiction à prompt complet est proche de la référence ; le prompt restreint entraîne un masque dont le recouvrement est presque nul.}{fig:shrinkcase}
+
+Ces exemples ont un intérêt pédagogique important : ils distinguent une limitation du \emph{prompt} d'une limitation des poids. Le modèle n'a pas changé ; seule l'information de localisation est modifiée. Cela suggère qu'une stratégie industrielle doit consacrer des efforts à la qualité des boîtes candidates, éventuellement au calibrage des détecteurs ou à l'emploi d'une marge d'élargissement conservatrice. Une telle stratégie doit toutefois être vérifiée : agrandir systématiquement peut inclure des objets concurrents dans les scènes chargées.
+
+\subsection{Implications pour le système automatique}
+Le passage à YOLO permet de remplacer les boîtes oracle par des boîtes réelles, prédites à partir de l'image. Les résultats de robustesse annoncent une source de sensibilité possible de la chaîne hybride YOLO$\rightarrow$SAM. Une meilleure frontière produite par SAM ne compense pas nécessairement une localisation initiale erronée. Le détecteur devient ainsi une source de qualité et un goulot potentiel du pipeline.
+
+Les perturbations synthétiques ne constituent cependant pas la distribution statistique des erreurs de YOLO : les détecteurs peuvent produire des boîtes trop larges, mal centrées, manquées, redondantes ou associées à une mauvaise instance. L'étude de robustesse doit être lue comme une expérience contrôlée sur la \emph{sensibilité}, et non comme une simulation exhaustive des conditions de déploiement.
+
+\begin{keyfinding}
+\textbf{Leçon principale :} une boîte trop étroite est beaucoup plus coûteuse, en moyenne, qu'une boîte trop large dans notre protocole. La performance zero-shot doit être accompagnée d'une étude du prompt, faute de quoi elle pourrait être surestimée pour une application sans annotations oracle.
+\end{keyfinding}
+
+
+\section{Entraînement du décodeur et analyse de la régression}
+\subsection{Motivation et protocole de formation}
+Une fois établies les performances zero-shot, la question de la spécialisation se pose naturellement. On pourrait penser qu'un modèle déjà performant sur un domaine gagnera nécessairement à recevoir des exemples annotés de ce même domaine. Une telle hypothèse n'est pas acquise : la précision supplémentaire dépend du nombre d'exemples, de leur diversité, du choix des paramètres ajustés et de la fonction de perte. RecycleVision a donc réalisé un \emph{fine-tuning} limité au décodeur de SAM, sans modifier l'encodeur d'image ni l'encodeur de prompts.
+
+Le choix d'un décodeur seul est adapté à une carte graphique disposant d'environ 8 Go de VRAM. Il ne s'agit cependant pas d'une adaptation complète du modèle de fondation. Les représentations visuelles de l'encodeur restent figées, et la procédure apprend principalement à convertir ces caractéristiques en masques dans le domaine PackWISE. Les boîtes de vérité terrain restent fournies pendant la formation et l'évaluation. La comparaison avec le SAM original est donc \textbf{guidée et appariée}, et ne mesure pas l'aptitude à détecter automatiquement un déchet.
+
+\subsection{Trajectoire observée pendant les trois époques}
+Les journaux de formation rapportent 390 images et 1120 masques éligibles par époque d'entraînement, puis 84 images et 241 masques en validation. Le taux d'apprentissage indiqué est de $10^{-5}$. L'entraînement s'est déroulé sur GPU CUDA, avec les règles de sélection d'objets et de redimensionnement cohérentes avec le benchmark guidé. Une expérience initiale de fumée sur quelques images a précédé les trois époques complètes et vérifié que le décodeur recevait effectivement des gradients.
+
+\begin{table}[htbp]\centering\caption{Historique observé du fine-tuning du décodeur SAM}\begin{tabular}{rrrrr}\toprule Époque & Masques train & Perte train & Masques val. & IoU moyenne val.\\\midrule
+1 & 1120 & 0,061598 & 241 & 0,884291\\
+2 & 1120 & 0,052979 & 241 & 0,882974\\
+3 & 1120 & 0,050324 & 241 & 0,877374\\
+\bottomrule\end{tabular}\label{tab:finetuneepochs}\end{table}
+
+\RVfig[0.88]{decoder_epochs.png}{Évolution de l'IoU de validation du décodeur adapté sur trois époques, comparée au niveau de SAM ViT-B non modifié.}{fig:decoderepochs}
+\RVfig[0.78]{decoder_train_loss.png}{Baisse de la perte moyenne d'entraînement du décodeur. Une diminution de perte n'implique pas ici une amélioration de l'IoU de validation.}{fig:decoderloss}
+
+Le meilleur checkpoint sélectionné est celui de l'époque 1. La diminution de la perte à mesure que l'apprentissage progresse coïncide paradoxalement avec une dégradation de l'IoU mesurée sur les mêmes 241 instances de validation. On ne peut pas attribuer ce phénomène à une cause unique sans étude d'ablation : il peut résulter d'un déséquilibre de classes, de conventions de masques, d'un pas de mise à jour trop important, d'une fonction de perte ne ciblant pas exactement l'IoU ou d'une généralisation déjà forte du modèle d'origine.
+
+\subsection{Comparaison appariée des trois méthodes}
+L'évaluation finale du meilleur décodeur couvre exactement les 241 paires de la référence, sans omission d'identifiant. Le SAM d'origine obtient une IoU moyenne de 0,90910 ; le SAM adapté 0,88429 ; GrabCut 0,74657. La différence moyenne fine-tuning moins SAM original est de \textbf{-0,02481}. Le modèle d'origine gagne sur 202 annotations et le décodeur adapté sur 39.
+
+\RVfig[0.86]{guided_models_validation.png}{Comparaison guidée de GrabCut, du modèle SAM ViT-B non adapté et de son décodeur fine-tuné sur la validation.}{fig:threeguided}
+
+Les 241 paires étant communes, la baisse globale ne peut pas être expliquée par une simple variation d'échantillon. Elle signifie qu'avec le checkpoint et le protocole étudiés, la spécialisation supervisée n'a \emph{pas} amélioré le résultat moyen. L'analyse précédente a estimé un intervalle bootstrap image-groupe pour la différence fine-tuné moins original situé approximativement entre -0,0350 et -0,0142 ; les deux bornes sont négatives pour cette population de validation.
+
+\subsection{Des améliorations locales malgré la baisse moyenne}
+La moyenne peut masquer des situations qualitativement différentes. Les tableaux appariés montrent que les sept objets pour lesquels SAM d'origine avait une IoU inférieure à 0,5 se sont numériquement améliorés après adaptation, mais qu'un seul d'entre eux a dépassé ce seuil. L'exemple image 3, annotation 42, passe approximativement de 0,276 à 0,753. Cela prouve qu'une adaptation du décodeur peut modifier favorablement certains cas difficiles, même si son bénéfice n'est pas généralisé.
+
+Une stratégie théorique choisissant, pour chaque objet, le meilleur résultat après consultation de sa vérité terrain atteindrait environ 0,9250 d'IoU moyenne. Il serait trompeur de présenter ce nombre comme la performance d'un système réel : la vérité terrain n'existe pas à l'inférence pour arbitrer entre modèles. Ce calcul sert uniquement de \emph{borne supérieure oracle} indiquant qu'un système de sélection intelligent pourrait avoir une marge de progression, sous réserve d'apprendre à reconnaître les cas pertinents sans accès au masque correct.
+
+\subsection{Pourquoi ne pas multiplier immédiatement les époques ?}
+Après trois époques, la direction globale du modèle adapté n'est pas favorable. Continuer le même entraînement sans changer le protocole risquerait d'accumuler du calcul sans information nouvelle. Une expérimentation plus utile consisterait à comparer plusieurs fonctions de perte, à inclure une stratégie explicite de conservation des performances préentraînées, à diversifier les boîtes pendant l'apprentissage ou à sélectionner les exemples dont l'adaptation produit des gains significatifs.
+
+De telles explorations nécessiteraient un protocole de validation rigoureux et ne font pas partie des résultats présentés. Le projet conserve donc honnêtement le modèle d'origine comme meilleure solution de segmentation guidée globale dans les conditions observées, et décrit le fine-tuning comme une expérience instructive mais défavorable en moyenne.
+
+\begin{keyfinding}
+\textbf{Conclusion du fine-tuning :} le décodeur spécialisé n'est pas un remplacement automatique de SAM zero-shot. Son score moyen recule, même si des objets très difficiles deviennent mieux segmentés. L'intérêt est d'expliquer \emph{quand} spécialiser, pas de supposer que toute mise à jour des poids améliore la généralisation.
+\end{keyfinding}
+
+
+\section{Synthèse : la spécialisation ne corrige pas mécaniquement un prompt imparfait}
+Les deux campagnes offrent un résultat cohérent mais contrasté. Sur les 241 objets de validation, le SAM original atteint 0,9091 d'IoU lorsque la boîte COCO exacte est disponible. Après réduction de chaque côté de 20\%, la moyenne baisse à 0,3407 ; après agrandissement, elle reste à 0,8494. Le décodeur adapté obtient pour sa part 0,8843 sur les boîtes originales, sans corriger à lui seul le problème amont de localisation. La robustesse des prompts et l'adaptation du masque sont donc deux dimensions différentes de la chaîne de perception.
+
+Un point géométrique rend l'expérience de réduction particulièrement sévère : si l'on retire 20\% de la largeur sur chacun des deux côtés, la boîte conserve 60\% de la largeur et 60\% de la hauteur, soit 36\% de son aire d'origine avant tout écrêtage. La baisse d'IoU n'est pas une anomalie statistique isolée ; elle quantifie le fait qu'une partie significative de l'objet n'est plus correctement décrite par le prompt. Une étude future pourra comparer cette approche avec des perturbations définies par un niveau cible d'IoU des boîtes, plutôt que seulement par des pourcentages de coordonnées.
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+La robustesse des prompts renseigne sur le masque d'un objet déjà repéré. Pour supprimer la dépendance à une localisation humaine ou oracle, il faut un modèle qui découvre les instances. C'est l'objet du chapitre~\ref{ch:automatique}, où la détection spécialisée et la segmentation sont évaluées conjointement.

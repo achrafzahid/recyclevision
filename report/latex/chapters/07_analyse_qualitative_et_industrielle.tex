@@ -1,0 +1,89 @@
+\chapter{Analyse qualitative et perspectives industrielles}
+
+\label{ch:industriel}
+
+
+Un score moyen ne remplace ni l'examen des erreurs, ni une analyse d'ingénierie. Ce chapitre associe les planches réellement produites au cours du projet aux cas difficiles décrits par les mesures, puis examine les conséquences pour la conception d'une application de tri. Les observations sur les images sont distinguées des hypothèses d'explication qui demanderaient des tests supplémentaires.
+
+
+\section{Lecture des résultats visuels et analyse des erreurs}
+\subsection{Rôle et limites de la lecture visuelle}
+Les métriques quantitatives agrègent les résultats, mais elles ne décrivent pas toujours le type d'erreur. Deux modèles peuvent atteindre la même IoU avec des comportements différents : l'un peut enlever des détails fins tandis que l'autre déborde sur le fond, et un même score peut masquer une confusion entre deux objets proches. L'inspection de planches de prédictions et d'annotations permet d'identifier des configurations prometteuses pour une analyse locale, sans se substituer à une mesure basée sur des masques référencés.
+
+La galerie fournie comporte les groupes \texttt{val\_batch0}, \texttt{val\_batch1} et \texttt{val\_batch2}, chacun avec une planche d'annotations et une planche de prédictions, ainsi que plusieurs lots d'entraînement. Dans le manuscrit, nous conservons ces figures comme \emph{documents d'inspection issus du projet}. L'absence d'une vue haute définition isolée par identifiant empêche parfois d'attribuer rigoureusement la nature d'une erreur à un objet particulier. Notre analyse distingue donc les signes observables des mécanismes seulement possibles.
+
+\subsection{Scènes relativement simples}
+Dans plusieurs vues, des bouteilles, boîtes et emballages sont séparés par un fond sombre. Les boîtes proposées entourent les objets et les masques colorés couvrent approximativement leurs surfaces. Cette situation est favorable à la fois à GrabCut, qui profite du contraste avec le fond, et à SAM, qui dispose d'indices contextuels et géométriques. Elle explique en partie pourquoi un sous-ensemble d'objets est relativement facile pour les deux méthodes et contribue à la concentration du nuage de points près des IoU élevées.
+
+Ce constat ne doit pas être extrapolé à toutes les scènes de tri. La caméra et le fond sont ici relativement structurés ; un tapis différent, une prise oblique ou des ombres plus fortes pourraient changer les conditions. L'étude d'un jeu de données externe est la manière la plus directe de vérifier cette robustesse, et non la répétition du même ensemble de clichés avec un nouvel ordre aléatoire.
+
+\subsection{Scènes chargées et limites d'identité des instances}
+Dans les planches de validation, certains groupes d'emballages sont proches, pliés ou partiellement superposés. Les rectangles se croisent et les inscriptions de classe deviennent difficilement lisibles. Ce bruit visuel est lui-même informatif : il montre qu'une simple superposition de toutes les boîtes n'est pas la meilleure interface d'analyse. Pour le dashboard, une interaction par identifiant ou par clic sur une région est préférable à l'affichage simultané de dizaines d'étiquettes.
+
+Au niveau des masques, des régions plastiques fines peuvent former une surface apparente continue alors qu'elles proviennent de plusieurs instances. Inversement, un même objet d'emballage peut être séparé en morceaux visibles disjoints. La conversion COCO vers le plus grand contour externe de YOLO risque d'effacer précisément cette différence. L'analyse qualitative conduit donc à deux actions de qualité : contrôler la représentation des instances et afficher les erreurs localement, sur des recadrages compréhensibles.
+
+\begin{figure}[htbp]\centering
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{figures/val_batch1_labels.jpg}\caption{Annotations fournies}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{figures/val_batch1_pred.jpg}\caption{Prédictions fournies}\end{subfigure}
+\caption{Planche de validation batch 1 : ambiguïtés de frontières et de localisation dans les scènes de densité variable.}\label{fig:valbatch1}
+\end{figure}
+
+\subsection{Petits objets et régions de bord}
+Les images comprennent des fragments très petits et des objets partiellement visibles aux limites du champ. Le redimensionnement vers 640 pixels rend certains masques de très petite taille peu stables ; une différence de quelques pixels peut alors représenter une part importante de l'objet. Les détections situées au bord demandent un contrôle supplémentaire des coordonnées : un masque recadré ou un rectangle projeté incorrectement peut réduire l'IoU sans que l'algorithme ait réellement confondu la classe.
+
+Les images presque vides apportent également un test de comportement utile. L'absence d'une multitude de prédictions sur un fond sombre sans objet annoté est souhaitable pour la précision, mais l'absence de détection sur une image comportant un objet minuscule peut constituer un faux négatif. Pour interpréter correctement ces situations, le masque de vérité terrain et les métadonnées COCO sont indispensables.
+
+\subsection{Exemples de dégradation sous prompt erroné}
+L'étude de robustesse fournit des cas où le même objet passe d'une IoU initiale voisine de 0,98 ou 0,99 à une IoU proche de zéro lorsque sa boîte est déplacée de 20\%. Ce résultat numérique est plus convaincant qu'un exemple arbitraire de mauvaise segmentation parce que la localisation initiale est contrôlée, les poids sont fixes et l'expérience a été reproduite. Il constitue une limite observée pertinente pour la consigne universitaire.
+
+Cependant, la nature précise de l'erreur varie potentiellement entre cas : masque vide, choix d'une zone voisine, frontière rognée ou confusion entre plusieurs surfaces. Les planches de recadrage haute résolution sont nécessaires pour décider laquelle s'applique. Des planches d’inspection réellement enregistrées sont désormais incluses dans le chapitre~\ref{ch:robustesse}, avec leurs identifiants et leurs scores recalculés (figures~\ref{fig:shiftcase} et~\ref{fig:shrinkcase}). Elles rendent les défaillances observables et vérifiables sans extrapoler les cas extrêmes à la population entière.
+
+\subsection{Interprétation des différences SAM / SAM adapté}
+La différence entre les deux décodeurs est moins évidente sur une mosaïque de plusieurs images que sur une comparaison par objet. Les tableaux appariés montrent des améliorations nettes pour quelques annotations très difficiles, mais aussi une dégradation plus diffuse sur de nombreuses instances déjà bien segmentées. Une mosaïque globalement séduisante ne suffirait pas à détecter cette dégradation moyenne. L'association de scores et de recadrages référencés est donc essentielle pour comprendre les bénéfices et les coûts d'une spécialisation supervisée.
+
+\subsection{Recommandations pour une galerie académique lisible}
+Une planche de qualité devrait comporter quatre éléments en colonnes : image originale, vérité terrain, masque du modèle A, masque du modèle B. Les boîtes doivent être affichées avec une couleur distincte des masques et une transparence constante ; le titre doit mentionner les identifiants et les scores. Les erreurs détectées doivent être commentées sur le même niveau de zoom. Une telle représentation permet au lecteur de vérifier si un gain numérique correspond à une frontière réellement mieux située ou à un phénomène de convention d'annotation.
+
+Les annexes reprennent l'ensemble des planches d'entraînement et de validation mises à disposition. Elles sont conservées pour la traçabilité, tandis que les figures principales privilégient les graphiques expérimentaux et des comparaisons de moins grande densité.
+
+\begin{methodnote}
+\textbf{Règle de communication :} on peut écrire « la planche montre des boîtes très chevauchantes » ; on ne peut pas écrire « cette classe subit 30\% de faux positifs par occlusion » sans un décompte produit par un protocole défini. Cette discipline sépare observation et inférence.
+\end{methodnote}
+
+
+\section{Implications pour un système de perception industriel}
+\subsection{De la recherche à un composant de perception}
+Une installation de tri n'est pas uniquement une succession d'images indépendantes. Elle associe une caméra, une vitesse de convoyeur, une zone de décision, un automate, des actuateurs et un système de sécurité. Les prédictions doivent arriver avant que l'objet n'atteigne la zone où une action est possible. Le système doit donc mesurer non seulement la qualité des masques, mais aussi le délai complet entre acquisition et disponibilité d'une décision. RecycleVision ne réalise pas cette intégration ; il fournit néanmoins des chiffres permettant de choisir rationnellement un composant de perception pour un prototype ultérieur.
+
+Dans un poste de contrôle humain, l'opérateur peut accepter une attente de plusieurs centaines de millisecondes pour obtenir une frontière de haute qualité. Dans une chaîne à débit élevé, le coût d'un encodage SAM pour chaque nouvelle image peut être prohibitif. Les résultats présentés montrent que l'usage constant du modèle le plus coûteux n'est pas toujours approprié. Un petit modèle entraîné sur le domaine peut offrir une meilleure valeur opérationnelle, même si ses masques ne maximisent pas tous les indicateurs de qualité.
+
+\subsection{Budget de latence par image}
+Les médianes automatiques de test post-hoc, environ 9,40 ms pour YOLO spécialisé et 508,27 ms pour YOLO$\rightarrow$SAM, constituent une photographie du prototype. À titre purement dimensionnel, leurs inverses sont d'environ 106 et 2 images par seconde respectivement. Ces quotients ne sont pas des débits mesurés en continu ; ils supposeraient à tort qu'aucune étape supplémentaire ni aucun conflit de ressources ne s'ajoute à la séquence observée.
+
+Un budget réaliste contiendrait les phases $t_{\text{acquisition}}$, $t_{\text{préparation}}$, $t_{\text{transfert}}$, $t_{\text{modèle}}$, $t_{\text{postprocess}}$ et $t_{\text{transmission}}$. En situation de concurrence GPU, il faudrait aussi tenir compte des files d'attente et du partage mémoire. Une médiane peut masquer une queue de latence importante ; le percentil 95 est souvent plus pertinent lorsqu'une action dépend d'un délai maximal.
+
+\subsection{Mémoire et choix matériel}
+Les expériences ont été conduites sur une RTX 4060 Laptop GPU disposant d'environ 8 Go de VRAM. Le YOLO11n-seg observé consomme quelques gigaoctets pendant l'entraînement avec batch 4 et des images de 640 pixels. L'adaptation du décodeur SAM exploite le gel des encodeurs pour réduire la mémoire et la complexité des gradients. Un changement de résolution, de taille de batch ou de modèle pourrait modifier profondément ces besoins.
+
+L'utilisation d'un GPU rend la démonstration locale pratique, mais ne résout pas à elle seule les questions de maintenance : compatibilité de versions de PyTorch/CUDA, chargement de checkpoints, quantification éventuelle, redémarrage après incident et surveillance de l'utilisation mémoire. Le dossier de publication doit donc comporter des versions vérifiées, des instructions de récupération de poids et un comportement de repli clair si le GPU n'est pas disponible.
+
+\subsection{Scénarios d'architecture}
+\subsubsection{Mode interactif de laboratoire}
+Ce mode privilégie la compréhension et la qualité de visualisation. L'utilisateur charge une image PackWISE, choisit une instance et compare la vérité terrain avec SAM, GrabCut et le SAM adapté. L'interface doit permettre de sélectionner un objet précis, plutôt que d'afficher simultanément de nombreuses étiquettes illisibles. C'est le mode le plus directement aligné sur le livrable académique.
+
+\subsubsection{Mode automatique à faible latence}
+Le système utilise YOLO adapté comme unique modèle de production de boîtes et de masques. Il peut superposer les prédictions sur l'image, enregistrer les scores et produire des événements. La validation de cette chaîne sur un flux réel reste à effectuer, mais ses propriétés mesurées de vitesse en font le candidat le plus naturel pour un prototype de tri automatisé.
+
+\subsubsection{Mode raffinage ciblé}
+Un pipeline sélectif pourrait déclencher SAM uniquement lorsque le système dispose d'un indice de difficulté : faible stabilité de masque, petite surface, chevauchement de boîtes ou faible confiance. Il faudrait apprendre ou calibrer un critère de déclenchement à partir d'une validation strictement séparée, puis rapporter le pourcentage de régions raffinées, le coût global et l'effet sur le F1. Une règle fondée sur la confiance seule risque d'être peu informative sur la qualité du masque et ne peut pas corriger les objets que le détecteur a complètement oubliés.
+
+Cette troisième architecture n'est \emph{pas} rapportée comme expérimentée dans ce travail. Elle apparaît comme la prochaine extension la plus prometteuse sur le plan scientifique, parce qu'elle met en relation la valeur marginale de SAM et le coût du calcul réellement dépensé.
+
+\subsection{Décision technique argumentée}
+En mode guidé, SAM original constitue une excellente référence de qualité. En mode automatique, YOLO spécialisé constitue la référence de performance exploitable. L'hybride fournit un gain systématiquement modeste sur les métriques agrégées, assorti d'un surcoût important. Un déploiement ne devrait pas être décidé sur un unique F1, mais selon le coût des objets manqués, le temps de traitement disponible et les conséquences opérationnelles des erreurs.
+
+Un point non couvert est la classification fine des matières. Le modèle YOLO a été entraîné pour \texttt{waste}, une seule classe regroupant les 23 catégories annotées. Une application réelle de tri par matériau demanderait un classifieur supplémentaire, éventuellement des capteurs spectraux, et une évaluation indépendante. Présenter les masques colorés comme la preuve de séparation du plastique, du papier et de l'aluminium serait inexact.
+
+\begin{methodnote}
+\textbf{Règle d'industrialisation :} définir d'abord le niveau de rappel exigé, la précision acceptable, le délai maximum et les conséquences d'une erreur. Choisir ensuite une architecture dans ce budget. Le résultat de laboratoire 0,7889 de F1 ne possède pas de valeur opérationnelle intrinsèque tant que ces contraintes n'ont pas été formulées.
+\end{methodnote}

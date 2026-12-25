@@ -1,0 +1,98 @@
+\chapter{Jeu de données PackWISE et conception de RecycleVision}
+
+\label{ch:donnees}
+
+
+Le choix du corpus et l'organisation du système conditionnent la validité de tout le reste. Nous présentons ici PackWISE v2, la relation entre images et annotations COCO, ainsi que l'architecture du programme. La description relie les décisions de prétraitement et de stockage aux méthodes et aux expériences analysées dans les chapitres suivants.
+
+
+\section{Corpus, vérité terrain et préparation des données}
+\subsection{Origine et pertinence du corpus}
+PackWISE v2 est un jeu de données public de déchets d'emballages légers acquis dans un environnement de convoyeur et diffusé par Fraunhofer \cite{packwise2026}. Il fournit des images RGB, des boîtes et des masques d'instances dans un format COCO. Par rapport à un ensemble de photographies téléchargées au hasard, il présente l'avantage d'offrir une scène industrielle cohérente et des annotations permettant une évaluation quantitative reproductible.
+
+Le jeu comprend \textbf{586 images} réparties en \textbf{410 images d'entraînement}, \textbf{88 de validation} et \textbf{88 de test}. Les annotations originales couvrent 23 catégories d'objets. Les images présentent une diversité visible de formes : bouteilles, sacs, emballages multicouches, films souples, cartons et petits fragments. Elles ne constituent pas pour autant une preuve de généralisation à tous les types de déchets ni à des systèmes d'acquisition différents.
+
+\subsection{Conventions COCO et décodage}
+Chaque annotation est associée à un identifiant d'image, un identifiant d'instance, une catégorie, une boîte $[x,y,w,h]$ et un champ de segmentation. Ce dernier peut être encodé par polygones ou en \emph{run-length encoding}. La bibliothèque \texttt{pycocotools} permet de reconstruire le masque binaire correspondant. Ce masque constitue la vérité terrain opérationnelle de l'étude, sous réserve de la qualité de l'annotation originale.
+
+Le traitement doit maintenir la correspondance entre identifiants, image de référence, boîte et masque. Le système a été conçu pour décoder les masques de manière différée afin de limiter la mémoire lorsqu'il parcourt les photographies de grande taille. Une boîte extraite d'une annotation n'est utilisable qu'après conversion de format et éventuelle transformation vers les dimensions de l'image prétraitée. Toutes les comparaisons d'IoU doivent finalement aligner les masques dans le même repère.
+
+\subsection{Deux populations statistiques distinctes}
+Une distinction centrale du rapport concerne le nombre d'objets retenus. L'expérience guidée sélectionne jusqu'à trois objets éligibles par image, après un redimensionnement avec côté maximal de 1024 pixels et un seuil d'aire de boîte de 64 pixels carrés dans l'image traitée. Elle évalue \textbf{241 objets sur 84 images} en validation et \textbf{247 objets sur 84 images} en test. Ces chiffres sont les nombres de paires effectivement comparées et non le nombre total d'annotations présentes dans les fichiers COCO.
+
+L'évaluation automatique ne suit pas ce filtre d'objet guidé et utilise la totalité des 88 images du split. La validation contient \textbf{990 instances} ; le test, \textbf{1054 instances}. Elle opère sur les prédictions produites par le détecteur, avec seuil de confiance, appariement et pénalités pour les objets manqués. Les différences de population, de résolution interne et de disponibilité des prompts interdisent une comparaison directe des scores comme s'ils décrivaient le même problème.
+
+\begin{table}[htbp]\centering\caption{Découpage et populations effectivement utilisées}\begin{tabular}{lrrrr}\toprule Protocole & Train & Validation & Test & Unité \\ \midrule
+PackWISE images & 410 & 88 & 88 & images \\
+PackWISE annotations & 4669 & 990 & 1054 & instances \\
+Guidé éligible & -- & 241 & 247 & objets appariés \\
+Guidé images éligibles & -- & 84 & 84 & images \\
+Robustesse SAM & -- & 2410 & -- & inférences de masque \\
+\bottomrule\end{tabular}\label{tab:datasetpop}\end{table}
+
+\subsection{Normalisation et résolution}
+Les images acquises à haute résolution contiennent des détails de texture utiles, mais leur traitement exhaustif par un transformeur de grande taille est coûteux. La chaîne guidée borne donc le plus grand côté de l'image à 1024 pixels dans les expériences reportées. La chaîne YOLO utilise \texttt{imgsz=640}. Ce choix est cohérent avec les environnements logiciels utilisés, mais constitue une variable expérimentale : un objet petit dans une image de 4096 pixels peut occuper seulement quelques pixels après diminution de taille.
+
+Toute comparaison de vitesse doit mentionner ces réglages. Le fait que YOLO utilise 640 pixels et que SAM opère sur une représentation issue d'un côté maximal de 1024 pixels signifie qu'un écart de temps ne peut pas être attribué uniquement au nom de l'architecture. Pour isoler proprement les coûts, il faudrait contrôler l'ensemble des étapes de redimensionnement, transfert CPU--GPU, encodage, décodage et post-traitement.
+
+\subsection{Conversion des annotations pour YOLO}
+Le convertisseur du projet transforme les masques COCO en polygones de segmentation compatibles YOLO. Les journaux font état de 4669 annotations converties pour l'entraînement, 990 pour la validation et 1054 pour le test, sans rejet pour invalidité au cours de cette conversion. La classe unique \texttt{waste} est assignée à tous les polygones. Cette opération permet d'utiliser un modèle compact sans entraîner un classifieur de matières.
+
+Un point de vigilance concerne le code de conversion : les évaluations précédentes ont relevé que le plus grand contour externe d'une instance était conservé. Les régions disjointes et certains trous peuvent alors être perdus. Cette dégradation potentielle des étiquettes constitue une menace à l'équité entre un SAM évalué contre les masques COCO complets et un YOLO entraîné sur des polygones simplifiés. L'effet n'a pas été quantifié dans les résultats communiqués ; nous le considérons comme une limite méthodologique et une priorité pour un futur audit de qualité des données.
+
+\subsection{Dépendance temporelle et fuite entre ensembles}
+Les noms de fichiers font apparaître des numéros de flux et de trame. Il est donc plausible que des prises proches dans le temps partagent le même environnement, des objets voisins et des conditions d'éclairage semblables. Si des images issues d'un même enregistrement sont réparties entre entraînement, validation et test, une partie de l'évaluation peut bénéficier d'une similarité de scène. La présence et l'ampleur réelles de cette corrélation inter-splits n'ont pas été vérifiées par une analyse exhaustive de séquences.
+
+Pour estimer une performance sur une installation nouvelle, il faudrait idéalement disposer de séparations par session ou par installation, plutôt que d'un découpage qui pourrait mélanger des cadres temporellement proches. Le présent travail rapporte les chiffres PackWISE selon le split fourni, sans généraliser au-delà de ce périmètre. Cette précision est essentielle pour une application industrielle future.
+
+\RVfig[0.79]{labels.png}{Répartition de la classe unique \texttt{waste}, des centres et des tailles de boîtes après conversion des étiquettes. Planche de contrôle fournie par l'entraînement YOLO.}{fig:labeldist}
+\subsection{Vérification visuelle initiale}
+Les planches d'entraînement et de validation fournies montrent un fond sombre, des produits dispersés et des zones particulièrement chargées. Les objets apparaissent parfois aux bords du cadre, ou au sein de groupes superposés. Les images qui semblent presque vides doivent être conservées dans le protocole automatique : elles renseignent la capacité d'un modèle à ne pas halluciner des détections lorsqu'aucun déchet annoté n'est présent. La galerie en annexe documente ces situations sans transformer de simples impressions visuelles en statistiques supplémentaires.
+
+
+\section{Architecture logicielle et flux de traitement}
+\subsection{Choix d'une architecture monolithique modulaire}
+RecycleVision a été conçu comme un prototype scientifique réutilisable, et non comme un ensemble de microservices imposant une infrastructure disproportionnée. Un monolithe Python modulaire permet de partager les mêmes composants entre une expérience en ligne de commande, une visualisation interactive et des tests automatiques. Ce choix facilite la traçabilité d'une prédiction : la même fonction de conversion de coordonnées et la même implémentation d'IoU sont mobilisées indépendamment de l'interface utilisateur.
+
+Le dépôt est organisé autour de plusieurs responsabilités. La couche \texttt{data} charge les images, les identifiants COCO et les masques ; la couche \texttt{segmentation} expose les méthodes SAM, GrabCut et les baselines ; la couche \texttt{evaluation} produit des scores, des appariements et des résumés ; la couche \texttt{visualization} construit des superpositions ; les scripts \texttt{scripts/} assurent l'orchestration des expérimentations. Les points d'entrée de l'application Streamlit lisent des résultats calculés au préalable et déclenchent une inférence ciblée lorsque cela est nécessaire.
+
+\subsection{Schéma de circulation des données}
+\begin{figure}[htbp]\centering
+\resizebox{0.93\linewidth}{!}{%
+\begin{tikzpicture}[node distance=8mm and 12mm,>=Stealth, every node/.style={font=\footnotesize}, box/.style={rectangle,draw=RVline,rounded corners=2mm,fill=RVpale,align=center,minimum width=36mm,minimum height=11mm},mech/.style={rectangle,draw=RVteal,rounded corners=2mm,fill=white,align=center,minimum width=39mm,minimum height=12mm},flow/.style={->,thick,draw=RVnavy}]
+\node[box] (img) {PackWISE RGB\\COCO JSON};
+\node[box,below=of img] (pre) {Chargement et\\prétraitement};
+\node[mech,below left=11mm and 25mm of pre] (sam) {SAM original\\ou décodeur adapté};
+\node[mech,below right=11mm and 25mm of pre] (classic) {GrabCut\\ou YOLO11n-seg};
+\node[box,below=19mm of pre] (metrics) {Masques et\ métriques};
+\node[box,below=of metrics] (export) {CSV / JSON / figures\\Streamlit / rapport};
+\draw[flow] (img)--(pre);\draw[flow] (pre)--(sam);\draw[flow] (pre)--(classic);\draw[flow] (sam)--(metrics);\draw[flow] (classic)--(metrics);\draw[flow] (metrics)--(export);
+\end{tikzpicture}}
+\caption{Architecture logique de RecycleVision. Les chemins guidés et automatiques sont séparés dans les expérimentations, même s'ils partagent les outils de préparation et de visualisation.}\label{fig:architecture}
+\end{figure}
+
+La conception conserve la distinction entre une \emph{entrée d'image} et une \emph{entrée de localisation}. Dans le parcours guidé, une annotation COCO détermine la boîte cible. Dans le parcours automatique, YOLO propose des boîtes et éventuellement des masques, puis SAM peut affiner les régions proposées. L'évaluation récupère les vérités terrain sans que leurs coordonnées soient injectées dans l'algorithme automatique. C'est un point essentiel pour ne pas mélanger les rôles des annotations.
+
+\subsection{Interfaces communes et découplage des modèles}
+La segmentation guidée repose sur une abstraction simple : un modèle reçoit une image et une boîte, et renvoie un masque binaire de taille vérifiable. Le type de sortie est plus important que la manière dont il est produit : tous les masques doivent respecter la même convention de valeur, de résolution et de cadre spatial. L'interpréteur de données peut alors calculer une IoU sans connaître les détails internes de GrabCut ou de SAM.
+
+La segmentation automatique requiert une abstraction différente puisqu'elle renvoie une \emph{collection} d'instances, chacune avec boîte, score et masque. Un filtre de confiance, un mécanisme de suppression des doublons et une stratégie d'appariement sont alors nécessaires. L'appariement à la vérité terrain est réservé à l'évaluation et ne doit pas être exécuté dans le chemin d'inférence destiné aux utilisateurs finaux.
+
+\subsection{Gestion des checkpoints et des versions}
+Le checkpoint SAM d'origine est stocké sous \texttt{checkpoints/sam\_vit\_b\_01ec64.pth}. L'adaptation du décodeur est enregistrée séparément dans \texttt{best\_decoder.pth}, tandis que la segmentation YOLO utilise \texttt{best.pt} issu du répertoire de l'entraînement. Les fichiers volumineux ne doivent pas être versés directement dans l'historique Git public. Un manifeste comprenant nom de checkpoint, version du code, hash cryptographique, seed et configuration de traitement suffit à garantir qu'un autre utilisateur peut récupérer les mêmes poids dans un environnement autorisé.
+
+L'organisation des fichiers de résultats distingue validation, test, robustesse, adaptation du décodeur et évaluation automatique. Cette séparation prévient l'écrasement d'expériences antérieures et rend visible la différence entre une mesure provisoire de validation et un rapport de test. Le \texttt{release\_audit.py} exécuté en fin de projet a confirmé les composants obligatoires : annotations des trois splits, checkpoint SAM, code zero-shot, segmentation guidée, robustesse, preuves d'adaptation et modèles entraînés, application interactive et fichiers de packaging.
+
+\subsection{Rapidité de développement et qualité logicielle}
+Un cahier des charges académique peut être satisfait par quelques notebooks, mais une base de code modulaire améliore nettement la qualité du portfolio. Les notebooks servent à inspecter les données et à interpréter les erreurs ; ils ne doivent pas constituer la seule source de vérité algorithmique. Les scripts doivent pouvoir s'exécuter sans interface graphique et produire des artefacts comparables. Les tests unitaires doivent couvrir le chargement COCO, la conversion des boîtes, la taille des masques, les cas vides et les fonctions de mesure.
+
+Les tests disponibles dans l'extension d'entraînement ont couvert les opérations mathématiques, le calcul d'appariement automatique et les gradients du décodeur. Ils ne remplacent pas un essai sur un autre GPU ou un autre système d'exploitation, mais ils réduisent le risque que des erreurs de coordonnées ou de dimensions invalident une campagne entière. La reproductibilité est ici une propriété du système, pas seulement du texte du rapport.
+
+\subsection{Frontière avec la production réelle}
+La démonstration est capable de traiter des images fixes et d'afficher des résultats mesurés. Elle n'inclut pas de chaîne d'acquisition synchrone, de robot, de contrôle de sécurité, de gestion des incidents industriels ou de suivi temporel. Une mise en production imposerait notamment un budget de latence de bout en bout, la gestion du débit par convoyeur, une surveillance des dérives, un contrôle de disponibilité GPU et une stratégie de récupération après erreur.
+
+Le projet est donc \emph{production-style} en matière d'organisation, d'observabilité et de reproductibilité, mais demeure un prototype pour les décisions opérationnelles. Le préserver de toute prétention à un fonctionnement industriel déjà validé donne plus de crédibilité à la démarche qu'un empilement de services insuffisamment testés.
+
+
+\section{Bilan du chapitre et articulation avec la suite}
+Après contrôle des annotations, des transformations spatiales et de la chaîne de traitement, l'évaluation de SAM non réentraîné peut être interprétée. Le chapitre~\ref{ch:zeroshot} présente cette première réponse quantitative à la question centrale du projet.
